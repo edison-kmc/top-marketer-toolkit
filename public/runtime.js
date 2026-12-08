@@ -193,6 +193,38 @@
     };
   }
 
+  // ---------- installable app ----------
+  // Chrome fires beforeinstallprompt when the app can be installed; we hold it
+  // so the Install button in Profile can show the prompt on tap.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () {});
+  var installEvt = null;
+  var standalone = function () { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true; };
+  window.tmInstall = { available: function () { return !!installEvt && !standalone(); } };
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); installEvt = e;
+    var b = document.getElementById('installBtn'); if (b) b.hidden = false;
+  });
+  window.addEventListener('appinstalled', function () {
+    installEvt = null;
+    var b = document.getElementById('installBtn'); if (b) b.hidden = true;
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#installBtn');
+    if (!b || !installEvt) return;
+    var evt = installEvt; installEvt = null;
+    evt.prompt();
+    evt.userChoice.then(function (c) { if (c.outcome !== 'accepted') installEvt = evt; else b.hidden = true; }, function () {});
+  });
+
+  // App shortcuts (long-press the icon): /#book and /#ask open those tabs.
+  window.addEventListener('load', function () {
+    var h = location.hash.slice(1);
+    if ((h === 'book' || h === 'ask') && typeof window.go === 'function') {
+      history.replaceState(null, '', '/');
+      setTimeout(function () { window.go(h); }, 0);
+    }
+  });
+
   var caps = { sample: sample, user: user, db: db, assets: assets, downloads: downloads, tts: tts, dictation: dictation };
   window.claude = { use: function (name) { return Promise.resolve(caps[name] || null); } };
 })();

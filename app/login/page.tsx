@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./login.css";
 
 const MESSAGES: Record<string, string> = {
@@ -13,6 +13,11 @@ const MESSAGES: Record<string, string> = {
 export default function Login() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+
+  // Register the service worker here too, so Chrome offers "Install" before sign-in.
+  useEffect(() => {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }, []);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

@@ -422,6 +422,7 @@ function vMe(){const P=S.profile;return top('Your profile','Fills in every tool 
  <div class="card"><p style="font-weight:500;margin-bottom:10px">Appearance</p><div class="seg">${[['auto','Auto'],['light','Day'],['dark','Night']].map(([k,l])=>`<button data-theme-set="${k}" class="${S.theme===k?'on':''}" aria-pressed="${S.theme===k}">${l}</button>`).join('')}</div><p class="small mute" style="margin:10px 0 0">Auto follows your phone's setting.</p></div>
  <button class="btn ghost full" data-go="quiz">Retake the scorecard</button>
  <button class="btn ghost full" style="margin-top:10px" id="wipe">Clear everything and start over</button>
+ <button class="btn full" style="margin-top:10px" id="installBtn" ${window.tmInstall&&tmInstall.available()?'':'hidden'}>Install the app on this device</button>
  <p class="small mute" style="margin-top:16px">Your profile and progress are saved on this device. Reminders are saved to your account.</p>
  <form method="post" action="/api/logout" style="margin-top:12px"><button class="btn ghost full" type="submit">Sign out</button></form></div>`}
 
