@@ -5,7 +5,7 @@ import path from "path";
 import { put, del } from "@vercel/blob";
 import { LOCAL } from "./local";
 
-const DIR = path.join(process.cwd(), ".data", "books");
+const DIR = path.join(process.env.DATA_DIR || path.join(process.cwd(), ".data"), "books");
 
 export async function saveBook(id: string, file: File): Promise<string> {
   if (LOCAL) {

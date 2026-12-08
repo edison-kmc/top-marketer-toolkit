@@ -246,14 +246,14 @@ function checkView(t,items){const c=S.checks[t.id]||{};const n=items.length,d=Ob
 function aiView(t){const f=Object.assign({},...t.fields.map(x=>({[x[0]]:x[2]})),S.fields[t.id]||{});
  return`<form id="aiForm" data-tool="${t.id}" class="card">${t.fields.map(x=>`<label class="f"><span>${x[1]}</span><input class="in" id="f-${x[0]}" name="${x[0]}" value="${esc(f[x[0]])}"></label>`).join('')}
  <button class="btn full" id="aiGo" type="submit"${aiState==='off'&&!t.fallback?' disabled':''}>${aiState==='off'?(t.fallback?'Build from template':'AI not available here'):'Generate with AI'}</button>
- ${aiState==='off'?`<p class="small mute" style="margin:10px 0 0">AI writing works when this page is opened in Claude.${t.fallback?' A simple template is used instead.':''}</p>`:''}</form>
+ ${aiState==='off'?`<p class="small mute" style="margin:10px 0 0">AI writing turns on once an Anthropic API key is added to the app.${t.fallback?' A simple template is used instead.':''}</p>`:''}</form>
  <div class="card" id="aiOut" hidden><div class="out" id="aiText"></div><div class="row" style="margin-top:12px"><button class="btn ghost" id="aiCopy" type="button">Copy</button><button class="btn ghost" id="aiStop" type="button" hidden>Stop</button></div></div>`}
 
 function chatView(k){const msgs=chats[k];const starters=k==='coach'?['Practice the first call','A seller wants a higher price','“Will you cut your commission?”','We\'re interviewing 3 agents']:['What is the commodity trap?','How does the Authority Funnel Stack work?','How do I get recommended by AI search?','Which chapter should I read first?'];
  const intro=k==='coach'?'I\'ll play a homeowner in '+esc(S.profile.farm)+'. Pick a scenario or type your opening line. Type “feedback” any time for coaching.':'Ask anything about the strategies in Top Producer = Top Marketer. I\'ll point you to the chapter and the tool to use.';
  return`<div class="chat" id="chat"><div class="msg a">${intro}</div>${msgs.map(m=>`<div class="msg ${m.role==='user'?'u':'a'}">${m.role==='user'?esc(m.content):md(m.content)}</div>`).join('')}</div>
  ${msgs.length?'':`<div class="chips">${starters.map(s=>`<button data-starter="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
- ${aiState==='off'?'<p class="note">The AI chat works when this page is opened in Claude.</p>':''}
+ ${aiState==='off'?'<p class="note">The AI chat turns on once an Anthropic API key is added to the app.</p>':''}
  <form class="composer" id="chatForm" data-chat="${k}"><input class="in" id="chatIn" placeholder="${k==='coach'?'Your line…':'Ask a question…'}" autocomplete="off"${aiState==='off'?' disabled':''}><button class="btn" type="submit"${aiState==='off'?' disabled':''}>Send</button></form>`}
 
 function adsView(){const B=S.ads,a=Math.round(B*.5),r=Math.round(B*.3),f=B-a-r;
@@ -359,7 +359,7 @@ async function loadEpisode(ci){if(podLines[ci]||podLoad[ci])return;podLoad[ci]='
  podLoad[ci]='done';softRenderBook()}
 const cName=ci=>chapName(CHAPTERS[ci]);
 const asLines=raw=>(Array.isArray(raw)?raw:raw&&Array.isArray(raw.lines)?raw.lines:[]).filter(l=>l&&typeof l.text==='string'&&l.text.trim()).map(l=>({s:l.speaker==='Dev'?'Dev':'Maya',t:String(l.text).trim().slice(0,600)}));
-async function makeEpisode(ci,fresh){if(!sample){podErr='The podcast needs AI, which works when this page is opened in Claude.';softRenderBook();return}
+async function makeEpisode(ci,fresh){if(!sample){podErr='The podcast needs AI, which turns on once an Anthropic API key is added to the app.';softRenderBook();return}
  podErr='';podBusy='Reading the chapter…';softRenderBook();
  try{const text=await chapterText(ci);podBusy='Writing the episode. This takes about a minute the first time.';setSt(podBusy);
   const raw=await sample.json(`Write a podcast episode called "Book Talk" about one chapter of the book Top Producer = Top Marketer by Krista Mashore. Listeners are real estate agents and loan officers. Two hosts: Maya, the host, curious and practical, who asks what listeners are thinking; and Dev, a seasoned coach who has put these ideas to work. Talk through the chapter's main ideas in your own words, explain why they work, give one or two concrete local examples, push back on one objection a skeptical agent would raise, and end with three things to do this week. Do not read the chapter aloud or copy its sentences; only name its terms. Early on, say this is a discussion of the chapter and the full chapter is in the Book tab. 18 to 24 turns, each one to three spoken sentences, warm and natural, no stage directions or sound effects. Reply with only a JSON array of {"speaker": "Maya" or "Dev", "text": string}.\n\nChapter: ${cName(ci)}\n\nChapter text:\n${text}`,fresh?{cache:false}:{cache:{gcTime:86400000}});
@@ -376,7 +376,7 @@ function togglePlay(){const ci=S.podChap;ensurePL(ci);if(!PL)return;
  if(PLc===ci&&podState==='paused'){ttsApi.resume().catch(()=>{});return}
  let start=podCur>=0?podCur:PL.findIndex(l=>l.b===(S.podPos[ci]||0));speakFrom(start<0?0:start)}
 async function askPod(q){q=q.trim().slice(0,500);const ci=S.podChap;if(!q||!PL)return;
- if(!sample){setSt('Questions need AI, which works when this page is opened in Claude.');return}
+ if(!sample){setSt('Questions need AI, which turns on once an Anthropic API key is added to the app.');return}
  if(ttsApi&&podState==='speaking')await ttsApi.pause().catch(()=>{});
  const at=podCur>=0?podCur+1:0;PL.splice(at,0,{s:'You',t:q,you:true});if(podCur>=at)podCur++;const tl=$('#tlist');if(tl)tl.innerHTML=tlHTML();setSt('Maya and Dev are thinking about your question…');
  let text='';try{text=await chapterText(ci)}catch(e){}

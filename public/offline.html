@@ -16,9 +16,13 @@ button{font:inherit;font-weight:600;padding:12px 22px;border:0;border-radius:12p
 <body>
 <main>
 <img src="/icons/icon-192.png" alt="">
-<h1>You're offline</h1>
-<p>The toolkit needs an internet connection. Check your Wi-Fi or data, then try again.</p>
+<h1>Can't reach the toolkit</h1>
+<p id="why">Check your internet connection, then try again.</p>
 <button onclick="location.reload()">Try again</button>
 </main>
+<script>
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname))
+  document.getElementById('why').textContent = "The toolkit isn't running on this computer. Double-click start-local.cmd in the app's scripts folder, wait a few seconds, then try again.";
+</script>
 </body>
 </html>

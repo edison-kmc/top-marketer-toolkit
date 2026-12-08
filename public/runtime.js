@@ -226,5 +226,12 @@
   });
 
   var caps = { sample: sample, user: user, db: db, assets: assets, downloads: downloads, tts: tts, dictation: dictation };
-  window.claude = { use: function (name) { return Promise.resolve(caps[name] || null); } };
+  // With no AI key on the server, report AI as unavailable so the app shows its
+  // "AI is off" state (and template fallbacks) instead of failing on every tap.
+  window.claude = {
+    use: function (name) {
+      if (name === 'sample') return getMe().then(function (m) { return m.ai ? sample : null; }, function () { return sample; });
+      return Promise.resolve(caps[name] || null);
+    },
+  };
 })();

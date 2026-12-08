@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Lets a second copy (e.g. a test run) build into its own folder.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // The app page is read from shell/app.html at request time; ship it with the function.
   outputFileTracingIncludes: { "/": ["./shell/**"] },
   async headers() {

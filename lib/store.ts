@@ -27,7 +27,7 @@ async function redis(cmd: (string | number)[]): Promise<unknown> {
 }
 
 // ---- local file fallback (dev only) ----
-const FILE = path.join(process.cwd(), ".data", "store.json");
+const FILE = path.join(process.env.DATA_DIR || path.join(process.cwd(), ".data"), "store.json");
 let mem: Record<string, Record<string, string>> | null = null;
 async function local() {
   if (process.env.NODE_ENV === "production" && process.env.LOCAL_MODE !== "1") throw new Error("No database configured: set KV_REST_API_URL and KV_REST_API_TOKEN");
