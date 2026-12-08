@@ -214,10 +214,30 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .zoom #penBtn.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:600}
 .hlq{font-size:15px;line-height:1.5;margin:0 0 6px}
 .hlcard .btn{min-height:40px;padding:0 14px;font-size:14px}
+#intro{position:fixed;inset:0;z-index:9999;background:#121317;display:grid;place-items:center;overflow:hidden;font-family:'Plus Jakarta Sans',system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .45s ease,transform .45s ease}
+#intro.out{opacity:0;transform:scale(1.04);pointer-events:none}
+#intro::before{content:"";position:absolute;width:520px;height:520px;border-radius:50%;background:radial-gradient(closest-side,rgba(253,224,3,.16),rgba(253,224,3,0));animation:inFade 1s .2s both}
+#intro .ib{position:relative;display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;padding:0 24px}
+#intro .ibx{width:96px;height:96px;border-radius:28px;background:#FDE003;color:#121317;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:38px;line-height:1;letter-spacing:-.03em;animation:inPop .7s cubic-bezier(.2,1.45,.4,1) both,inRing 1.2s .55s ease-out both}
+#intro .ibx i{display:block;height:5px;width:0;background:#121317;border-radius:3px;margin-top:7px;animation:inBar .4s .55s cubic-bezier(.2,.8,.2,1) forwards}
+#intro .it{color:#F4F4F6;font-weight:800;font-size:clamp(24px,7vw,32px);letter-spacing:-.02em;line-height:1.15}
+#intro .it span{display:inline-block;opacity:0;transform:translateY(16px);animation:inUp .55s cubic-bezier(.2,.8,.2,1) forwards}
+#intro .it span:nth-child(1){animation-delay:.75s}
+#intro .it span:nth-child(2){animation-delay:.87s}
+#intro .it span:nth-child(3){animation-delay:.99s;color:#FDE003}
+#intro .is{color:#9093A0;font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;opacity:0;animation:inFade .5s 1.3s forwards}
+#intro .iskip{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#5D606C;font-size:12px;opacity:0;animation:inFade .4s 1.5s forwards}
+@keyframes inPop{0%{opacity:0;transform:scale(.4) rotate(-12deg)}100%{opacity:1;transform:none}}
+@keyframes inRing{0%{box-shadow:0 0 0 0 rgba(253,224,3,.55)}100%{box-shadow:0 0 0 30px rgba(253,224,3,0)}}
+@keyframes inBar{to{width:46px}}
+@keyframes inUp{to{opacity:1;transform:none}}
+@keyframes inFade{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
 
+<div id="intro" aria-hidden="true"><div class="ib"><div class="ibx"><span>TM</span><i></i></div><div class="it"><span>Top</span> <span>Marketer</span> <span>Toolkit</span></div><div class="is">Top Producer = Top Marketer</div></div><div class="iskip">Tap to skip</div></div>
+<script>(function(){var d=document.getElementById('intro');if(!d)return;var seen=null;try{seen=sessionStorage.getItem('tm-intro')}catch(e){}if(seen||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){d.remove();return}try{sessionStorage.setItem('tm-intro','1')}catch(e){}function end(){if(!d.isConnected||d.classList.contains('out'))return;d.classList.add('out');setTimeout(function(){d.remove()},480)}d.addEventListener('click',end);setTimeout(end,2400)})();</script>
 <div class="app" id="app"><div class="wrap"><h2>Top Marketer Toolkit</h2><p class="mute">Loading your toolkit…</p></div></div>
 <nav class="nav" aria-label="Main"><div class="in2" id="nav"></div></nav>
 
