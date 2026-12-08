@@ -193,6 +193,27 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 .sbc span{font-size:11px;line-height:1.25;color:var(--mute);font-weight:600;min-height:2.5em}
 @media (prefers-reduced-motion:reduce){.sbt i{transition:none}}
 #tlist{max-height:min(380px,50vh);overflow-y:auto;overscroll-behavior:contain;scroll-padding:8px;scrollbar-width:thin}
+.pgw{position:relative;margin:0 auto}
+.hlLayer{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply}
+.hlLayer i{position:absolute;border-radius:2px}
+.textLayer{position:absolute;text-align:initial;inset:0;overflow:hidden;line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:2}
+.textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
+.textLayer span.markedContent{top:0;height:0}
+.textLayer ::selection{background:rgba(253,224,3,.5)}
+.textLayer br::selection{background:transparent}
+.textLayer.pen,.textLayer.pen span{cursor:crosshair;touch-action:none}
+.hlbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:35;display:flex;align-items:center;gap:8px;background:#16171E;color:#F4F4F6;border-radius:99px;padding:8px 10px 8px 14px;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:calc(100% - 24px);white-space:nowrap}
+.hlbar[hidden]{display:none}
+.hlbar .hll{font-size:13px;font-weight:600}
+.hlbar .sw{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.85);cursor:pointer;flex:none;padding:0}
+.hlbar .hlb{background:transparent;border:0;color:#F4F4F6;font-weight:600;font-size:13px;padding:6px 8px;border-radius:99px;cursor:pointer}
+.hlbar .hlb:hover{background:rgba(255,255,255,.1)}
+.hlbar .hlx{background:rgba(255,255,255,.12);border:0;color:#F4F4F6;width:28px;height:28px;border-radius:50%;cursor:pointer;flex:none;font-size:13px}
+.hlbar button:focus-visible{outline:2px solid #FDE003;outline-offset:2px}
+.zoom #penBtn{margin-right:auto;display:inline-flex;align-items:center;gap:6px;padding:0 12px}
+.zoom #penBtn.on{background:var(--acc);color:var(--onacc);border-color:var(--acc);font-weight:600}
+.hlq{font-size:15px;line-height:1.5;margin:0 0 6px}
+.hlcard .btn{min-height:40px;padding:0 14px;font-size:14px}
 </style>
 </head>
 <body>

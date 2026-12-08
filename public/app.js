@@ -100,7 +100,7 @@ const BEST={listings:'packet',seen:'video',leads:'funnel',community:'seminar',sy
 const ICON={home:'<path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',tools:'<rect x="4" y="4" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="4" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="13" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/>',book:'<path d="M12 6c-2-1.5-5-2-8-1.6V19c3-.4 6 .1 8 1.6 2-1.5 5-2 8-1.6V4.4C17 4 14 4.5 12 6zM12 6v14.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',ask:'<path d="M4 6a2 2 0 012-2h12a2 2 0 012 2v9a2 2 0 01-2 2H10l-5 4v-4a2 2 0 01-1-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',me:'<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8"/>'};
 const NAV=[['home','Home'],['tools','Tools'],['book','Book'],['ask','Ask'],['me','Profile']];
 function renderNav(){const cur=S.view.startsWith('tool:')?'tools':S.view==='quiz'||S.view==='reminders'?'home':S.view;$('#nav').innerHTML=NAV.map(([k,l])=>`<button data-go="${k}" class="${cur===k?'on':''}" aria-current="${cur===k?'page':'false'}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${l}</button>`).join('')}
-function go(v){S.view=v;render();window.scrollTo(0,0)}
+function go(v){if(typeof hlClear==='function')hlClear();S.view=v;render();window.scrollTo(0,0)}
 
 const top=(title,sub,back)=>`<header class="top">${back?`<button class="back" data-go="${back}" aria-label="Back"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>`:''}<h1>${title}${sub?`<span class="sub">${sub}</span>`:''}</h1><button class="themebtn" data-go="reminders" aria-label="Reminders${dueCount()?', '+dueCount()+' due':''}" title="Reminders">${BELL}<span class="bdg"${dueCount()?'':' hidden'}>${dueCount()}</span></button><button class="themebtn" id="themeBtn" aria-label="${isDark()?'Switch to day mode':'Switch to night mode'}" title="${isDark()?'Day mode':'Night mode'}">${isDark()?SUN:MOON}</button></header>`;
 
@@ -304,17 +304,88 @@ async function drawPage(){const box=$('#reader');if(!box)return;const my=++drawi
   const page=await doc.getPage(n);const v1=page.getViewport({scale:1});const w=(box.clientWidth-2)*S.zoom;const scale=w/v1.width;const dpr=Math.min(window.devicePixelRatio||1,2.5);const vp=page.getViewport({scale:scale*dpr});
   const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);cv.style.width=Math.floor(vp.width/dpr)+'px';cv.style.height=Math.floor(vp.height/dpr)+'px';cv.setAttribute('aria-label','Book page '+n);
   await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;if(my!==drawing||!$('#reader'))return;
-  box.replaceChildren(cv);const pi=$('#pgIn');if(pi)pi.value=n;const pt=$('#pgTot');if(pt)pt.textContent='of '+doc.numPages;const ct=$('#rdChap');if(ct)ct.textContent=chapName(chapterAt(n));save()}
+  const wrap=document.createElement('div');wrap.className='pgw';wrap.style.width=cv.style.width;wrap.style.height=cv.style.height;const hlL=document.createElement('div');hlL.className='hlLayer';const tlL=document.createElement('div');tlL.className='textLayer'+(hlMode?' pen':'');tlL.style.setProperty('--scale-factor',scale);wrap.append(cv,hlL,tlL);box.replaceChildren(wrap);PG={n,scale,hl:hlL,tl:tlL,wrap};drawHL();addTextLayer(page,my);const pi=$('#pgIn');if(pi)pi.value=n;const pt=$('#pgTot');if(pt)pt.textContent='of '+doc.numPages;const ct=$('#rdChap');if(ct)ct.textContent=chapName(chapterAt(n));save()}
  catch(e){const el=$('#reader');if(el)el.innerHTML='<p class="mute small" style="padding:20px">The book couldn\'t be opened here. Try again on a stronger connection.</p>'}}
-function turn(d){S.bookPage=Math.max(1,(S.bookPage|0)+d);if(pdfDoc)S.bookPage=Math.min(S.bookPage,pdfDoc.numPages);drawPage();$('#reader')?.scrollTo(0,0)}
-function vBook(){const tabs=`<div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px">${[['read','Read'],['listen','Podcast'],['chapters','Chapters']].map(([k,l])=>`<button data-btab="${k}" class="${S.bookTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+function turn(d){hlClear();S.bookPage=Math.max(1,(S.bookPage|0)+d);if(pdfDoc)S.bookPage=Math.min(S.bookPage,pdfDoc.numPages);drawPage();$('#reader')?.scrollTo(0,0)}
+/* ---------- highlights ---------- */
+const HLC={y:'#FFE45C',g:'#A7E8A0',p:'#FFB0CF',b:'#A9D1FF'},HLN={y:'Yellow',g:'Green',p:'Pink',b:'Blue'};
+let HL=[],hlCol=null,hlMode=false,PG=null,hlSel=null,hlEdit=null,pen=null,hlHideT=0,hlNoteT=0;
+let hlLast='y';try{hlLast=localStorage.getItem('tpt-hlc')||'y'}catch(e){}
+try{HL=JSON.parse(localStorage.getItem('tpt-hl')||'[]')}catch(e){HL=[]}
+const saveLocalHL=()=>{if(!hlCol)try{localStorage.setItem('tpt-hl',JSON.stringify(HL))}catch(e){}};
+(async()=>{if(!window.claude)return;try{const [db,u]=await Promise.all([claude.use('db'),claude.use('user')]);const uid=db&&u?await u.id():null;if(!db||!uid)return;
+ const col=db.collection('data/users/'+uid+'/app/highlights');let first=true;
+ col.onSnapshot(s=>{const fromDb=s.docs.map(d=>Object.assign({},d.data(),{id:d.id}));
+  if(first){first=false;hlCol=col;const local=HL.filter(h=>!fromDb.some(x=>x.id===h.id));local.forEach(h=>{const {id,...d}=h;col.doc(id).set(d).catch(()=>{})});HL=fromDb.concat(local);try{localStorage.removeItem('tpt-hl')}catch(e){}}
+  else HL=fromDb;hlChanged()},()=>{hlCol=null})}catch(e){}})();
+function hlChanged(){drawHL();if(S.view==='book'&&S.bookTab==='marks'){const a=document.activeElement;if(a&&a.matches&&a.matches('.hlnote'))return;const y=scrollY;render();scrollTo(0,y)}}
+function hlPut(h){const i=HL.findIndex(x=>x.id===h.id);if(i>=0)HL[i]=h;else HL.push(h);saveLocalHL();drawHL();if(hlCol){const {id,...d}=h;hlCol.doc(id).set(d).catch(()=>{})}}
+function hlDel(id){HL=HL.filter(x=>x.id!==id);saveLocalHL();drawHL();if(hlCol)hlCol.doc(id).delete().catch(()=>{})}
+const hlById=id=>HL.find(x=>x.id===id);
+const printedPg=p=>p-offset()>0?p-offset():p;
+function drawHL(){if(!PG||!PG.hl.isConnected)return;const s=PG.scale;
+ PG.hl.innerHTML=HL.filter(h=>h.page===PG.n&&Array.isArray(h.r)).map(h=>{let o='';for(let i=0;i+3<h.r.length;i+=4)o+=`<i style="left:${h.r[i]*s}px;top:${h.r[i+1]*s}px;width:${h.r[i+2]*s}px;height:${h.r[i+3]*s}px;background:${HLC[h.c]||HLC.y}${hlEdit===h.id?';box-shadow:0 0 0 2px #121317':''}"></i>`;return o}).join('')}
+async function addTextLayer(page,my){if(!PG||!window.pdfjsLib?.renderTextLayer)return;try{const tc=await page.getTextContent();if(my!==drawing||!PG.tl.isConnected)return;
+ await pdfjsLib.renderTextLayer({textContentSource:tc,container:PG.tl,viewport:page.getViewport({scale:PG.scale}),textDivs:[]}).promise}catch(e){}}
+function selInfo(){const sel=getSelection();if(!sel||sel.isCollapsed||!sel.rangeCount||!PG||!PG.tl.isConnected)return null;const rg=sel.getRangeAt(0);if(!PG.tl.contains(rg.commonAncestorContainer))return null;
+ const text=String(sel).replace(/\s+/g,' ').trim();if(!text)return null;const b=PG.wrap.getBoundingClientRect(),s=PG.scale;
+ const rs=[...rg.getClientRects()].filter(r=>r.width>1&&r.height>1).map(r=>({x:(r.left-b.left)/s,y:(r.top-b.top)/s,w:r.width/s,h:r.height/s}));
+ rs.sort((a,c)=>a.y-c.y||a.x-c.x);const m=[];
+ for(const r of rs){const l=m[m.length-1];if(l&&Math.abs(l.y-r.y)<Math.max(l.h,r.h)*.5&&r.x<=l.x+l.w+r.h){const x2=Math.max(l.x+l.w,r.x+r.w),y2=Math.max(l.y+l.h,r.y+r.h);l.x=Math.min(l.x,r.x);l.y=Math.min(l.y,r.y);l.w=x2-l.x;l.h=y2-l.y}else m.push(Object.assign({},r))}
+ if(!m.length)return null;return{text:text.slice(0,1500),r:m.flatMap(r=>[r.x,r.y,r.w,r.h].map(v=>Math.round(v*10)/10))}}
+function hlNew(info,c){const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),page:PG.n,c,r:info.r,text:info.text,note:'',at:new Date().toISOString()};hlLast=c;try{localStorage.setItem('tpt-hlc',c)}catch(e){}hlPut(h);return h}
+const hlbar=document.createElement('div');hlbar.className='hlbar';hlbar.hidden=true;hlbar.setAttribute('role','toolbar');hlbar.setAttribute('aria-label','Highlight');document.body.appendChild(hlbar);
+function showBar(mode){clearTimeout(hlHideT);if(!mode){hlbar.hidden=true;hlbar.dataset.mode='';return}
+ const sw=Object.keys(HLC).map(k=>`<button class="sw" data-hlc="${k}" style="background:${HLC[k]}" aria-label="${HLN[k]}"></button>`).join('');
+ hlbar.innerHTML=mode==='sel'?`<span class="hll">Highlight</span>${sw}<button class="hlb" data-hla="ask">Ask</button><button class="hlx" data-hla="close" aria-label="Close">✕</button>`
+  :`${sw}<button class="hlb" data-hla="note">Note</button><button class="hlb" data-hla="ask">Ask</button><button class="hlb" data-hla="del">Delete</button><button class="hlx" data-hla="close" aria-label="Close">✕</button>`;
+ hlbar.dataset.mode=mode;hlbar.hidden=false}
+function hlClear(){hlEdit=null;hlSel=null;try{getSelection().removeAllRanges()}catch(e){}showBar(null);drawHL()}
+function askAbout(text,page){const q=`Explain this passage from page ${printedPg(page)} of the book and how I can use it in my business: "${String(text).slice(0,700)}"`;hlClear();go('ask');
+ setTimeout(()=>{const i=$('#chatIn');if(i&&!i.disabled){i.value=q;i.focus();try{i.setSelectionRange(q.length,q.length)}catch(e){}}},60)}
+function openNote(id){hlClear();S.bookTab='marks';save();render();setTimeout(()=>{const el=document.getElementById('hl-'+id);if(el){el.scrollIntoView({block:'center'});el.querySelector('textarea')?.focus()}},60)}
+['pointerdown','mousedown'].forEach(t=>hlbar.addEventListener(t,e=>e.preventDefault()));
+hlbar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const mode=hlbar.dataset.mode;const h=hlEdit&&hlById(hlEdit);
+ if(b.dataset.hlc){if(mode==='sel'&&hlSel&&PG){hlNew(hlSel,b.dataset.hlc);hlClear()}else if(h){hlPut(Object.assign({},h,{c:b.dataset.hlc}));hlLast=b.dataset.hlc;try{localStorage.setItem('tpt-hlc',hlLast)}catch(e){}}return}
+ const a=b.dataset.hla;if(a==='close')return hlClear();
+ if(a==='ask'){if(mode==='sel'&&hlSel&&PG)askAbout(hlSel.text,PG.n);else if(h)askAbout(h.text,h.page);return}
+ if(a==='note'&&h)return openNote(h.id);
+ if(a==='del'&&h){hlDel(h.id);hlClear()}});
+document.addEventListener('selectionchange',()=>{if(pen||S.view!=='book'||S.bookTab!=='read')return;const info=selInfo();
+ if(info){hlSel=info;hlEdit=null;drawHL();showBar('sel')}else if(hlbar.dataset.mode==='sel'){clearTimeout(hlHideT);hlHideT=setTimeout(()=>{if(!selInfo()){hlSel=null;showBar(null)}},400)}});
+function rawCaret(x,y){if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);return p&&{n:p.offsetNode,o:p.offset}}if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);return r&&{n:r.startContainer,o:r.startOffset}}return null}
+function caretAt(x,y){let p=rawCaret(x,y);if(p&&p.n.nodeType===3&&PG&&PG.tl.contains(p.n))return p;if(!PG)return null;let best=null,bs=1e9;for(const sp of PG.tl.querySelectorAll('span')){if(!sp.firstChild||sp.firstChild.nodeType!==3||!sp.textContent.trim())continue;const r=sp.getBoundingClientRect();if(!r.height)continue;const dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0,dx=x<r.left?r.left-x:x>r.right?x-r.right:0,sc=dy*6+dx;if(sc<bs){bs=sc;best=[sp,r]}}if(!best)return null;const [sp,r]=best;p=rawCaret(Math.min(Math.max(x,r.left+.5),r.right-.5),r.top+r.height/2);if(p&&p.n.nodeType===3&&sp.contains(p.n))return p;return{n:sp.firstChild,o:x<r.left?0:sp.firstChild.length}}
+document.addEventListener('pointerdown',e=>{const tl=e.target.closest&&e.target.closest('.textLayer.pen');if(!tl)return;e.preventDefault();pen={x:e.clientX,y:e.clientY};hlEdit=null;showBar(null);try{tl.setPointerCapture(e.pointerId)}catch(err){}});
+document.addEventListener('pointermove',e=>{if(!pen||!PG)return;const a=caretAt(pen.x,pen.y),b=caretAt(e.clientX,e.clientY);if(!a||!b||!PG.tl.contains(a.n)||!PG.tl.contains(b.n))return;
+ const r=document.createRange();try{r.setStart(a.n,a.o);r.setEnd(b.n,b.o);if(r.collapsed){r.setStart(b.n,b.o);r.setEnd(a.n,a.o)}const s=getSelection();s.removeAllRanges();s.addRange(r)}catch(err){}});
+document.addEventListener('pointerup',()=>{if(!pen)return;pen=null;const info=selInfo();if(info&&PG)hlNew(info,hlLast);try{getSelection().removeAllRanges()}catch(e){}});
+document.addEventListener('pointercancel',()=>{pen=null});
+document.addEventListener('click',e=>{
+ if(e.target.closest('#penBtn')){hlMode=!hlMode;const b=e.target.closest('#penBtn');b.classList.toggle('on',hlMode);b.setAttribute('aria-pressed',hlMode);PG?.tl.classList.toggle('pen',hlMode);hlClear();return}
+ const tl=e.target.closest('.textLayer');
+ if(tl&&PG&&!hlMode){const s=getSelection();if(s&&!s.isCollapsed)return;const b=PG.wrap.getBoundingClientRect(),x=(e.clientX-b.left)/PG.scale,y=(e.clientY-b.top)/PG.scale;
+  const hit=HL.find(h=>h.page===PG.n&&Array.isArray(h.r)&&h.r.some((v,i)=>i%4===0&&x>=v&&x<=v+h.r[i+2]&&y>=h.r[i+1]&&y<=h.r[i+1]+h.r[i+3]));
+  if(hit){hlEdit=hit.id;hlSel=null;drawHL();showBar('edit')}else if(hlEdit)hlClear();return}
+ const g=e.target.closest('[data-hlgo]');if(g){const h=hlById(g.dataset.hlgo);if(h){S.bookPage=h.page;S.bookTab='read';save();render();window.scrollTo(0,0)}return}
+ const k=e.target.closest('[data-hlask]');if(k){const h=hlById(k.dataset.hlask);if(h)askAbout(h.text,h.page);return}
+ const d=e.target.closest('[data-hldel]');if(d){hlDel(d.dataset.hldel);if(S.view==='book'&&S.bookTab==='marks'){const y=scrollY;render();scrollTo(0,y)}return}
+ if(e.target.closest('[data-btab]'))hlClear()});
+document.addEventListener('input',e=>{const t=e.target.closest&&e.target.closest('[data-hlnote]');if(!t)return;clearTimeout(hlNoteT);hlNoteT=setTimeout(()=>{const h=hlById(t.dataset.hlnote);if(h&&h.note!==t.value)hlPut(Object.assign({},h,{note:t.value.slice(0,2000)}))},700)});
+function vMarks(){if(!HL.length)return`<div class="card"><h3 style="margin-top:0">No highlights yet</h3><p class="mute" style="margin:0">In the Read tab, select any text and tap a colour. On a phone, tap Highlighter and drag across a line. Your highlights are saved to your account, and only you can see them.</p></div>`;
+ const list=HL.slice().sort((a,b)=>a.page-b.page||((a.r||[])[1]||0)-((b.r||[])[1]||0));let last='',o=`<p class="small mute" style="margin:0 0 4px">${HL.length} highlight${HL.length>1?'s':''} · only you can see these</p>`;
+ for(const h of list){const c=chapName(chapterAt(h.page));if(c!==last){o+=`<h3>${esc(c)}</h3>`;last=c}
+  o+=`<div class="card hlcard" id="hl-${esc(h.id)}" style="box-shadow:inset 5px 0 0 ${HLC[h.c]||HLC.y},var(--sh)"><p class="hlq">“${esc(h.text)}”</p><p class="small mute" style="margin:0 0 8px">Page ${printedPg(h.page)}</p>
+  <textarea class="in hlnote" data-hlnote="${esc(h.id)}" rows="2" placeholder="Add a note…" aria-label="Note for this highlight">${esc(h.note||'')}</textarea>
+  <div class="row" style="margin-top:10px"><button class="btn ghost" data-hlgo="${esc(h.id)}">Go to page</button><button class="btn ghost" data-hlask="${esc(h.id)}">Ask about this</button><button class="btn ghost" data-hldel="${esc(h.id)}">Delete</button></div></div>`}
+ return o}
+function vBook(){const tabs=`<div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px;font-size:13px">${[['read','Read'],['listen','Podcast'],['chapters','Chapters'],['marks','Highlights']].map(([k,l])=>`<button data-btab="${k}" class="${S.bookTab===k?'on':''}">${l}</button>`).join('')}</div>`;
  let b='';const has=!!BOOK_DOC?.assetId;
- if(S.bookTab==='listen')b=vPod(has);else if(S.bookTab==='chapters')b=CHAPTERS.map(c=>{const t=c[4]==='quiz'?{id:'quiz',name:'Readiness Scorecard'}:c[4]&&tool(c[4]);return`<div class="chap"><span class="pn">${c[0]}</span><div><div class="ti">${esc(c[2])}</div><div class="au">${esc(c[1])}</div><p class="su">${esc(c[3])}</p><div class="row">${has?`<button class="btn" data-jump="${c[0]}">Read</button>`:''}${t?`<button class="btn ghost" data-go="${t.id==='quiz'?'quiz':'tool:'+t.id}">${esc(t.name)}</button>`:''}</div></div></div>`}).join('');
+ if(S.bookTab==='marks')b=vMarks();else if(S.bookTab==='listen')b=vPod(has);else if(S.bookTab==='chapters')b=CHAPTERS.map(c=>{const t=c[4]==='quiz'?{id:'quiz',name:'Readiness Scorecard'}:c[4]&&tool(c[4]);return`<div class="chap"><span class="pn">${c[0]}</span><div><div class="ti">${esc(c[2])}</div><div class="au">${esc(c[1])}</div><p class="su">${esc(c[3])}</p><div class="row">${has?`<button class="btn" data-jump="${c[0]}">Read</button>`:''}${t?`<button class="btn ghost" data-go="${t.id==='quiz'?'quiz':'tool:'+t.id}">${esc(t.name)}</button>`:''}</div></div></div>`}).join('');
  else if(!bookReady)b='<p class="mute">Checking for the book…</p>';
- else if(has)b=`<p class="small mute" style="margin:0 0 4px" id="rdChap">${esc(chapName(chapterAt(S.bookPage)))}</p><div class="zoom">${[[1,'Fit'],[1.5,'150%'],[2,'200%']].map(([z,l])=>`<button data-zoom="${z}" class="${S.zoom===z?'on':''}">${l}</button>`).join('')}</div>
+ else if(has)b=`<p class="small mute" style="margin:0 0 4px" id="rdChap">${esc(chapName(chapterAt(S.bookPage)))}</p><div class="zoom"><button id="penBtn" class="${hlMode?'on':''}" aria-pressed="${hlMode}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M4 21h8"/></svg>Highlighter</button>${[[1,'Fit'],[1.5,'150%'],[2,'200%']].map(([z,l])=>`<button data-zoom="${z}" class="${S.zoom===z?'on':''}">${l}</button>`).join('')}</div>
   <div class="reader" id="reader"><p class="mute small" id="rdMsg" style="padding:20px">Loading the book…</p></div>
   <div class="rbar"><button class="btn ghost" data-turn="-1" aria-label="Previous page">‹</button><span class="pg">Page <input class="in" id="pgIn" type="number" inputmode="numeric" min="1" value="${S.bookPage}"> <span id="pgTot"></span></span><button class="btn" data-turn="1" aria-label="Next page">›</button></div>
-  <p class="small mute">Swipe or use the arrows to turn pages. Your place is saved on this device.</p>`;
+  <p class="small mute">Swipe or use the arrows to turn pages. Select text to highlight it, or tap Highlighter and drag across a line.</p>`;
  else b=`<div class="card"><h3 style="margin-top:0">The book isn't here yet</h3><p class="mute" style="margin:0">Krista's team adds the book once, and then everyone with access can read it here, page by page, with the chapters linked to the tools.</p></div>`;
  if(canEditBook&&S.bookTab==='read')b+=`<div class="card" style="margin-top:14px"><p style="font-weight:600;margin-bottom:6px">For Krista's team</p><p class="small mute">Only editors see this. ${has?'Replace the PDF or line up the chapter links.':'Upload the book PDF to make it readable in the app.'}</p>
   <label class="btn ${has?'ghost':''} full" style="margin-top:8px">${has?'Replace PDF':'Upload the book PDF'}<input type="file" id="bookFile" accept="application/pdf" hidden></label>
@@ -488,7 +559,7 @@ document.addEventListener('change',e=>{const c=e.target.closest('[data-chk]');if
  if(e.target.id==='bookOff'&&dbApi&&BOOK_DOC){const o=Math.max(0,(+e.target.value||1)-1);dbApi.doc('book/current').update({offset:o}).then(()=>{upMsg='Chapter links updated.';render()},()=>{upMsg='Couldn\'t save that. Try again.';render()})}});
 let tx0=null,ty0=null;
 document.addEventListener('touchstart',e=>{if(e.target.closest('#reader')&&S.zoom===1&&e.touches.length===1){tx0=e.touches[0].clientX;ty0=e.touches[0].clientY}else tx0=null},{passive:true});
-document.addEventListener('touchend',e=>{if(tx0==null)return;const dx=e.changedTouches[0].clientX-tx0,dy=e.changedTouches[0].clientY-ty0;tx0=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)turn(dx<0?1:-1)},{passive:true});
+document.addEventListener('touchend',e=>{if(tx0==null)return;if(hlMode||pen||String(getSelection()).trim()){tx0=null;return}const dx=e.changedTouches[0].clientX-tx0,dy=e.changedTouches[0].clientY-ty0;tx0=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)turn(dx<0?1:-1)},{passive:true});
 document.addEventListener('keydown',e=>{if(S.view!=='book'||S.bookTab!=='read'||e.target.matches('input,textarea'))return;if(e.key==='ArrowRight')turn(1);if(e.key==='ArrowLeft')turn(-1)});
 let rzT;new ResizeObserver(()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(S.view==='book'&&S.bookTab==='read'&&BOOK_DOC?.assetId)drawPage()},200)}).observe(document.body);
 document.addEventListener('input',e=>{if(e.target.id==='adsB'){S.ads=+e.target.value;save();const y=scrollY;render();scrollTo(0,y);$('#adsB').focus();return}
