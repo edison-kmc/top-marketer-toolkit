@@ -23,22 +23,22 @@ export async function GET(_req: Request, ctx: { params: Promise<{ name: string }
 
   return new ImageResponse(
     (
-      <div style={{ width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center", background: round ? "transparent" : "#C8105F" }}>
+      <div style={{ width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center", background: round ? "transparent" : "#FDE003" }}>
         <div
           style={{
             width: round ? size : inner,
             height: round ? size : inner,
             borderRadius: round ? size * 0.22 : 0,
-            background: "#C8105F",
+            background: "#FDE003",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            color: "#F5F2EB",
+            color: "#121317",
           }}
         >
-          <div style={{ fontSize: inner * 0.42, fontWeight: 700, letterSpacing: -inner * 0.02, lineHeight: 1, fontFamily: "Georgia, serif" }}>TM</div>
-          <div style={{ width: inner * 0.34, height: Math.max(2, inner * 0.025), background: "#F5F2EB", marginTop: inner * 0.06, borderRadius: 99 }} />
+          <div style={{ fontSize: inner * 0.42, fontWeight: 800, letterSpacing: -inner * 0.03, lineHeight: 1, fontFamily: "sans-serif" }}>TM</div>
+          <div style={{ width: inner * 0.34, height: Math.max(2, inner * 0.025), background: "#121317", marginTop: inner * 0.06, borderRadius: 99 }} />
         </div>
       </div>
     ),

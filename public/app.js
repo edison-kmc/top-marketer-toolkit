@@ -114,16 +114,9 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if
 
 /* ---------- ring ---------- */
 function ring(sc){
- const W=340,H=280,cx=W/2,cy=H/2,R1=82,R2=128,gap=3.5,n=PILLARS.length,step=360/n;
- const pt=(r,a)=>{const t=(a-90)*Math.PI/180;return[cx+r*Math.cos(t),cy+r*Math.sin(t)]};
- const arc=(a0,a1,r0,r1)=>{const[x0,y0]=pt(r1,a0),[x1,y1]=pt(r1,a1),[x2,y2]=pt(r0,a1),[x3,y3]=pt(r0,a0);const lg=a1-a0>180?1:0;return`M${x0},${y0}A${r1},${r1} 0 ${lg} 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 ${lg} 0 ${x3},${y3}Z`};
- let s='';
- PILLARS.forEach((p,i)=>{const a0=i*step+gap,a1=(i+1)*step-gap;const v=sc[p.id]/100;const rv=R1+(R2-R1)*Math.max(v,.04);
-  s+=`<path d="${arc(a0,a1,R1,R2)}" fill="${col(p.c)}" opacity=".14"/><path d="${arc(a0,a1,R1,rv)}" fill="${col(p.c)}"/>`;
-  const[lx,ly]=pt(R2+14,(a0+a1)/2);s+=`<text x="${lx}" y="${ly}" text-anchor="${lx<cx-8?'end':lx>cx+8?'start':'middle'}" dominant-baseline="middle" font-size="13" font-weight="600" fill="var(--ink)" style="paint-order:stroke;stroke:var(--card);stroke-width:4px">${sc[p.id]}</text>`});
  const o=overall(sc);
- s+=`<text x="${cx}" y="${cy+4}" text-anchor="middle" font-family="Cormorant Garamond,Georgia,serif" font-weight="700" font-size="58" fill="var(--acc)">${o}</text><text x="${cx}" y="${cy+28}" text-anchor="middle" font-size="12" fill="var(--mute)">readiness score</text>`;
- return`<div class="ringbox"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Readiness score ${o} out of 100">${s}</svg></div>`}
+ const cols=PILLARS.map(p=>{const v=sc[p.id];return`<div class="sbc"><b>${v}</b><div class="sbt"><i style="height:${Math.max(v,4)}%;background:${col(p.c)}"></i></div><span>${p.name}</span></div>`}).join('');
+ return`<div class="sbhead"><div><div class="sbn">${o}<small>/100</small></div><div class="small mute">Readiness score</div></div></div><div class="sbars" role="img" aria-label="Readiness score ${o} out of 100. ${PILLARS.map(p=>p.name+' '+sc[p.id]).join(', ')}">${cols}</div>`}
 
 /* ---------- reminders ---------- */
 const BELL='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/></svg>';
@@ -216,7 +209,7 @@ function vHome(){
  return top('Top Marketer Toolkit','Companion to Top Producer = Top Marketer')+`<div class="wrap">
  <p class="mute small" style="margin:0 0 4px">Hi ${esc(P.name.split(' ')[0])} · ${esc(P.farm)}, ${esc(P.market)}</p>
  ${dueCard()}
- <div class="card">${ring(sc)}<div class="legend">${PILLARS.map(p=>`<div class="lg"><i style="background:${col(p.c)}"></i>${p.name}<b>${sc[p.id]}</b></div>`).join('')}</div>
+ <div class="card">${ring(sc)}
  <div class="row" style="margin-top:14px"><button class="btn ghost full" data-go="quiz">Retake the scorecard</button></div></div>
  <button class="next" data-go="tool:${t.id}"><div class="k">Your next best move · weakest pillar: ${low.name}</div><div class="t">${t.name}</div><div class="d">${esc(t.ds)}. From ${esc(t.ch)}.</div></button>
  ${P.sample?`<p class="note">You're looking at a sample agent. Take the scorecard and set up your profile to make it yours.</p>`:''}

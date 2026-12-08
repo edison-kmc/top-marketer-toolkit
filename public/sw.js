@@ -1,7 +1,7 @@
 // Service worker: lets Chrome install the app, and shows a friendly page instead
 // of the browser's error when there's no connection. It deliberately caches
 // nothing private: buyer data and the book always come fresh from the server.
-const CACHE = 'tm-shell-v2';
+const CACHE = 'tm-shell-v3';
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (e) => {
