@@ -456,7 +456,7 @@ const BOOK=`Top Producer = Top Marketer: Own Your Zip Code, by Krista Mashore (2
 - 17 Set the Goal, Burn the Boats (253): vision before goals, ten traits, the decision to commit.
 Tools in this app: ${TOOLS.map(t=>t.name).join(', ')}.`;
 const who=()=>{const P=S.profile;return`The agent: ${P.name}, ${P.exp}, market ${P.market}, farm ${P.farm}, niche ${P.niche}.`};
-const errCopy=c=>c==='not_granted'||c==='sampling_disabled'?'AI is turned off for this page.':c==='rate_limited'?'Too many requests right now. Try again in a minute.':c==='refused'?'That request couldn\'t be answered. Try rewording it.':c==='daily_limit'?'You\'ve reached today\'s AI limit. It resets tomorrow.':c==='network'?'You seem to be offline. Check your connection and try again.':'Something went wrong. Try again.';
+const errCopy=c=>c==='not_granted'||c==='sampling_disabled'?'AI is turned off for this page.':c==='rate_limited'?'Too many requests right now. Try again in a minute.':c==='refused'?'That request couldn\'t be answered. Try rewording it.':c==='ai_not_set_up'?'AI isn\'t set up yet. Add an Anthropic API key to the app\'s .env.local file, then restart it.':c==='daily_limit'?'You\'ve reached today\'s AI limit. It resets tomorrow.':c==='network'?'You seem to be offline. Check your connection and try again.':'Something went wrong. Try again.';
 let ctl=null;
 async function runAI(t,f){const out=$('#aiOut'),tx=$('#aiText'),go=$('#aiGo'),stop=$('#aiStop');out.hidden=false;
  if(!sample){const lines=t.fallback(f,S.profile);tx.innerHTML=t.id==='video'?lines.map(l=>/^Week/.test(l)?`<h4>${esc(l)}</h4>`:`<p>• ${esc(l)}</p>`).join(''):'<h4>Video script</h4>'+lines.map(l=>`<p>${esc(l)}</p>`).join('');return}

@@ -11,7 +11,7 @@ import path from "path";
 
 type Json = Record<string, unknown>;
 
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const URL_ = process.env.LOCAL_MODE === "1" ? undefined : process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 
 async function redis(cmd: (string | number)[]): Promise<unknown> {
@@ -30,7 +30,7 @@ async function redis(cmd: (string | number)[]): Promise<unknown> {
 const FILE = path.join(process.cwd(), ".data", "store.json");
 let mem: Record<string, Record<string, string>> | null = null;
 async function local() {
-  if (process.env.NODE_ENV === "production") throw new Error("No database configured: set KV_REST_API_URL and KV_REST_API_TOKEN");
+  if (process.env.NODE_ENV === "production" && process.env.LOCAL_MODE !== "1") throw new Error("No database configured: set KV_REST_API_URL and KV_REST_API_TOKEN");
   if (!mem) {
     try { mem = JSON.parse(await fs.readFile(FILE, "utf8")); } catch { mem = {}; }
   }

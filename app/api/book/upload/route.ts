@@ -1,13 +1,15 @@
-// Admins upload the book PDF here. The file goes to Vercel Blob under a random
-// name; buyers never see that address, they read it through /api/book/<id>.
-// Note: Vercel caps a request body at 4.5 MB, so the PDF must be under 4 MB.
+// Admins upload the book PDF here. Online it goes to Vercel Blob under a random
+// name; in local mode it's saved in .data/books. Buyers never see where it is;
+// they read it through /api/book/<id>.
+// Online, Vercel caps a request body at 4.5 MB, so the PDF must be under 4 MB.
 
-import { put, del } from "@vercel/blob";
 import { currentSession, fail, json } from "@/lib/auth";
+import { removeBook, saveBook } from "@/lib/files";
+import { LOCAL } from "@/lib/local";
 import { deleteDoc, getDoc, setDoc } from "@/lib/store";
 
 export const runtime = "nodejs";
-const MAX = 4 * 1024 * 1024;
+const MAX = LOCAL ? 50 * 1024 * 1024 : 4 * 1024 * 1024;
 
 export async function POST(req: Request) {
   const s = await currentSession();
@@ -20,8 +22,8 @@ export async function POST(req: Request) {
   if (file.size > MAX) return fail("too_large", 413);
 
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
-  const blob = await put(`books/${id}.pdf`, file, { access: "public", contentType: "application/pdf", addRandomSuffix: true });
-  await setDoc(`assets/files/${id}`, { url: blob.url, name: file.name.slice(0, 120), size: file.size });
+  const url = await saveBook(id, file);
+  await setDoc(`assets/files/${id}`, { url, name: file.name.slice(0, 120), size: file.size });
   return json({ id, sizeBytes: file.size });
 }
 
@@ -32,7 +34,7 @@ export async function DELETE(req: Request) {
   const id = new URL(req.url).searchParams.get("id") || "";
   if (!/^[0-9a-f]{32}$/.test(id)) return fail("bad_request", 400);
   const rec = await getDoc(`assets/files/${id}`);
-  if (rec?.url) await del(String(rec.url)).catch(() => {});
+  if (rec?.url) await removeBook(String(rec.url)).catch(() => {});
   await deleteDoc(`assets/files/${id}`);
   return json({ ok: true });
 }

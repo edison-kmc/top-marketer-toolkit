@@ -20,6 +20,7 @@ type Msg = { role: "user" | "assistant"; content: string };
 export async function POST(req: Request) {
   const s = await currentSession();
   if (!s) return fail("not_signed_in", 401);
+  if (!process.env.ANTHROPIC_API_KEY) return fail("ai_not_set_up", 503);
 
   let body: { messages?: Msg[]; prompt?: string };
   try { body = await req.json(); } catch { return fail("bad_request", 400); }

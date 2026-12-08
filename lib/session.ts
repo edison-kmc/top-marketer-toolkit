@@ -37,6 +37,7 @@ export async function userIdFor(email: string): Promise<string> {
 }
 
 export function isAdminEmail(email: string): boolean {
+  if (process.env.LOCAL_MODE === "1") return true; // the computer's owner manages their own copy
   const list = (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
   return list.includes(email.trim().toLowerCase());
 }
@@ -70,5 +71,5 @@ export async function readSession(value: string | undefined): Promise<Session | 
 }
 
 export function cookieOptions(maxAge: number) {
-  return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", maxAge };
+  return { httpOnly: true, secure: process.env.NODE_ENV === "production" && process.env.LOCAL_MODE !== "1", sameSite: "lax" as const, path: "/", maxAge };
 }

@@ -31,6 +31,18 @@ npm run dev
 
 To sign in locally without a real purchase, set `DEV_LOGIN_PASSWORD` in `.env.local`. That works only on your own computer, never on the live site.
 
+## Use it on one computer only (no Vercel)
+
+Local mode runs the app only on this computer, at http://localhost:3777. It's never published to the internet.
+- There's no sign-in. Whoever uses this computer is the owner and can upload the book.
+- Reminders, podcast episodes and the book are saved in the `.data` folder.
+
+1. In `.env.local`, set `LOCAL_MODE=1` and a `SESSION_SECRET`. Add `ANTHROPIC_API_KEY` if you want the AI tools.
+2. `npm install`, then `npm run local`. This builds and starts the app. Later, `scripts/start-local.cmd` starts it without rebuilding.
+3. Open http://localhost:3777 in Chrome, then click **Install** in the address bar. It now opens from the Start menu or taskbar like any other app.
+
+The installed app works only while the server is running. Start it with `scripts/start-local.cmd`, or add that file to Windows Startup so it runs every time you sign in.
+
 ## Deploy (Vercel)
 
 1. Import the repo into Vercel.

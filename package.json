@@ -7,6 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "local": "next build && next start -H 127.0.0.1 -p 3777",
+    "local:start": "next start -H 127.0.0.1 -p 3777",
     "typecheck": "tsc --noEmit",
     "check:app": "node --check public/app.js && node --check public/runtime.js"
   },
