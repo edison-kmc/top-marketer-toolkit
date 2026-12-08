@@ -1,5 +1,6 @@
 @echo off
-rem Starts the Top Marketer Toolkit on this computer only (http://localhost:3777)
-rem in a minimized window. Close that window to stop it.
+rem Starts the Top Marketer Toolkit in the background (no window) at
+rem http://localhost:3777, this computer only. Does nothing if it's already
+rem running. Output goes to .data\server.log. Stop it with stop-local.cmd.
 cd /d "%~dp0.."
-start "Top Marketer Toolkit server" /min cmd /c "npm run local:start"
+powershell -NoProfile -WindowStyle Hidden -Command "$r = (Get-Location).Path; if (-not (Get-NetTCPConnection -LocalPort 3777 -State Listen -ErrorAction SilentlyContinue)) { New-Item -ItemType Directory -Force (Join-Path $r '.data') | Out-Null; Start-Process -FilePath 'npm.cmd' -ArgumentList 'run','local:start' -WorkingDirectory $r -WindowStyle Hidden -RedirectStandardOutput (Join-Path $r '.data\server.log') -RedirectStandardError (Join-Path $r '.data\server-errors.log') }"

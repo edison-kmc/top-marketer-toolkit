@@ -38,10 +38,13 @@ Local mode runs the app only on this computer, at http://localhost:3777. It's ne
 - Reminders, podcast episodes and the book are saved in the `.data` folder.
 
 1. In `.env.local`, set `LOCAL_MODE=1` and a `SESSION_SECRET`. Add `ANTHROPIC_API_KEY` if you want the AI tools.
-2. `npm install`, then `npm run local`. This builds and starts the app. Later, `scripts/start-local.cmd` starts it without rebuilding.
-3. Open http://localhost:3777 in Chrome, then click **Install** in the address bar. It now opens from the Start menu or taskbar like any other app.
+2. `npm install`, then `npm run build`.
+3. Double-click `scripts/start-local.cmd`. It starts the app in the background with no window and writes a log to `.data/server.log`.
+4. Open http://localhost:3777 in Chrome, then click **Install** in the address bar. It now opens from the Start menu or taskbar like any other app.
 
-The installed app works only while the server is running. Start it with `scripts/start-local.cmd`, or add that file to Windows Startup so it runs every time you sign in.
+**To start it automatically:** put a shortcut to `scripts/start-local.cmd` in your Windows Startup folder (Win+R, type `shell:startup`). To stop it, run `scripts/stop-local.cmd`. To stop auto-starting, delete that shortcut.
+
+**After changing the code:** run `scripts/stop-local.cmd`, then `npm run build`, then `scripts/start-local.cmd`.
 
 ## Deploy (Vercel)
 
