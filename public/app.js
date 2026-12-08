@@ -109,7 +109,8 @@ const ROOT=document.documentElement,HOST_THEME=ROOT.getAttribute('data-theme');
 const SUN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
 const MOON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></svg>';
 function isDark(){const t=S.theme==='auto'?ROOT.getAttribute('data-theme'):S.theme;if(t==='dark')return true;if(t==='light')return false;return matchMedia('(prefers-color-scheme: dark)').matches}
-function applyTheme(){if(S.theme==='auto'){if(HOST_THEME)ROOT.setAttribute('data-theme',HOST_THEME);else ROOT.removeAttribute('data-theme')}else ROOT.setAttribute('data-theme',S.theme)}
+let themeLock=false;function applyTheme(){themeLock=true;if(S.theme==='auto'){if(HOST_THEME)ROOT.setAttribute('data-theme',HOST_THEME);else ROOT.removeAttribute('data-theme');ROOT.style.colorScheme=HOST_THEME||''}else{ROOT.setAttribute('data-theme',S.theme);ROOT.style.colorScheme=S.theme}themeLock=false}
+try{new MutationObserver(()=>{if(!themeLock&&S.theme!=='auto'&&ROOT.getAttribute('data-theme')!==S.theme)applyTheme()}).observe(ROOT,{attributes:true,attributeFilter:['data-theme']})}catch(e){}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(S.theme==='auto')render()})}catch(e){}
 
 /* ---------- ring ---------- */
