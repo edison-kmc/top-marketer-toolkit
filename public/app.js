@@ -81,9 +81,9 @@ const EVENTS={
 /* ---------- state ---------- */
 const SAMPLE_P={name:'Jordan Reyes',market:'Elk Grove, CA',farm:'Laguna West',niche:'move-up families',exp:'1–3 years',sample:true};
 const SAMPLE_A=[2,1,0,1,1,0,0,0,1,2,1,1,2,1,0];
-let S={profile:Object.assign({},SAMPLE_P),answers:SAMPLE_A.slice(),checks:{packet:{0:1,2:1,3:1},roadmap:{0:1,1:1,2:1,3:1,4:1}},dropStart:null,event:'Community Date Night',fields:{},ads:900,tb:{calls:8,repeat:5,prep:4,appts:4},theme:'auto',bookPage:1,bookTab:'read',zoom:1,podChap:1,podPos:{},podRate:1,view:'home'};
+let S={profile:Object.assign({},SAMPLE_P),answers:SAMPLE_A.slice(),checks:{packet:{0:1,2:1,3:1},roadmap:{0:1,1:1,2:1,3:1,4:1}},dropStart:null,event:'Community Date Night',fields:{},ads:900,tb:{calls:8,repeat:5,prep:4,appts:4},theme:'auto',bookPage:1,bookTab:'read',zoom:1,podChap:1,podPos:{},podRate:1,studyChap:1,studyMode:'recap',studyKnown:{},studyQuiz:{},view:'home'};
 try{const r=localStorage.getItem('tpt-v1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-const save=()=>{try{localStorage.setItem('tpt-v1',JSON.stringify({profile:S.profile,answers:S.answers,checks:S.checks,dropStart:S.dropStart,event:S.event,fields:S.fields,ads:S.ads,tb:S.tb,theme:S.theme,podChap:S.podChap,podPos:S.podPos,podRate:S.podRate,bookPage:S.bookPage,bookTab:S.bookTab,zoom:S.zoom}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('tpt-v1',JSON.stringify({profile:S.profile,answers:S.answers,checks:S.checks,dropStart:S.dropStart,event:S.event,fields:S.fields,ads:S.ads,tb:S.tb,theme:S.theme,podChap:S.podChap,podPos:S.podPos,podRate:S.podRate,bookPage:S.bookPage,bookTab:S.bookTab,zoom:S.zoom,studyChap:S.studyChap,studyMode:S.studyMode,studyKnown:S.studyKnown,studyQuiz:S.studyQuiz}))}catch(e){}};
 const chats={ask:[],coach:[]};
 let sample=null,aiState='pending';
 (async()=>{try{sample=window.claude?await window.claude.use('sample'):null}catch(e){sample=null}aiState=sample?'on':'off';if(S.view.startsWith('tool:')||S.view==='ask')render()})();
@@ -378,9 +378,87 @@ function vMarks(){if(!HL.length)return`<div class="card"><h3 style="margin-top:0
   <textarea class="in hlnote" data-hlnote="${esc(h.id)}" rows="2" placeholder="Add a note…" aria-label="Note for this highlight">${esc(h.note||'')}</textarea>
   <div class="row" style="margin-top:10px"><button class="btn ghost" data-hlgo="${esc(h.id)}">Go to page</button><button class="btn ghost" data-hlask="${esc(h.id)}">Ask about this</button><button class="btn ghost" data-hldel="${esc(h.id)}">Delete</button></div></div>`}
  return o}
-function vBook(){const tabs=`<div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px;font-size:13px">${[['read','Read'],['listen','Podcast'],['chapters','Chapters'],['marks','Highlights']].map(([k,l])=>`<button data-btab="${k}" class="${S.bookTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+/* ---------- study aids: recap, takeaways, flashcards, quiz ----------
+   Made by AI from the chapter text the first time anyone asks, then saved in
+   the shared podcast collection (as podcast/study-c<N>) so everyone gets the
+   same set instantly. Progress (known cards, quiz answers) stays on the device. */
+let study={},stLoad={},stBusy='',stErr='',stFlip=false,stCard=0;
+const clip=(s,n)=>String(s??'').replace(/\s+\n/g,'\n').trim().slice(0,n);
+function cleanStudy(r){if(!r||typeof r!=='object')return null;
+ const recap=clip(r.recap,3000);
+ const takeaways=(Array.isArray(r.takeaways)?r.takeaways:[]).filter(x=>x&&x.title).slice(0,8).map(x=>({title:clip(x.title,140),detail:clip(x.detail,500),action:clip(x.action,320)}));
+ const flashcards=(Array.isArray(r.flashcards)?r.flashcards:[]).filter(x=>x&&x.q&&x.a).slice(0,12).map(x=>({q:clip(x.q,260),a:clip(x.a,520)}));
+ const quiz=(Array.isArray(r.quiz)?r.quiz:[]).filter(x=>x&&x.q&&Array.isArray(x.options)).map(x=>({q:clip(x.q,320),options:x.options.slice(0,4).map(o=>clip(o,220)).filter(Boolean),answer:Number(x.answer),why:clip(x.why,450)})).filter(x=>x.options.length>=2&&Number.isInteger(x.answer)&&x.answer>=0&&x.answer<x.options.length).slice(0,10);
+ if(!recap||takeaways.length<3||flashcards.length<4||quiz.length<3)return null;return{recap,takeaways,flashcards,quiz}}
+function softStudy(){if(S.view!=='book'||S.bookTab!=='study')return;const y=scrollY;render();scrollTo(0,y)}
+async function loadStudy(ci){if(study[ci]||stLoad[ci])return;stLoad[ci]='loading';
+ try{if(dbApi){const s=await dbApi.doc('podcast/study-c'+ci).get();const d=s.exists?s.data():null;if(d&&d.asset===String(BOOK_DOC?.assetId||'')){const c=cleanStudy(d);if(c)study[ci]=c}}}catch(e){}
+ stLoad[ci]='done';softStudy()}
+async function makeStudy(ci,fresh){if(stBusy)return;if(!sample){stErr='Study aids need AI, which turns on once an Anthropic API key is added to the app.';softStudy();return}
+ stErr='';stBusy='Reading the chapter…';softStudy();
+ try{const text=await chapterText(ci);if(!text.trim())throw{code:'no_text'};stBusy='Writing the recap, takeaways, flashcards and quiz. This takes about a minute the first time.';softStudy();
+  const raw=await sample.json(`Make study aids for one chapter of the book Top Producer = Top Marketer by Krista Mashore. Readers are real estate agents and loan officers. Use only what this chapter says, in your own words; do not copy its sentences (naming its terms is fine).
+
+Reply with only a JSON object with these keys:
+- "recap": 150 to 220 words in 2 or 3 short paragraphs separated by a blank line: the chapter's argument and its main ideas, in plain, direct language.
+- "takeaways": 5 to 7 objects {"title": a short phrase, "detail": one or two sentences on the idea and why it matters, "action": one concrete thing an agent can do this week}.
+- "flashcards": 8 to 10 objects {"q": a question or a term from the chapter, "a": the answer in one or two sentences}.
+- "quiz": 6 to 8 multiple-choice questions {"q": the question, "options": exactly 4 strings, "answer": the index 0 to 3 of the right option, "why": one sentence explaining the right answer}. Test understanding and how to apply the ideas, not trivia like page numbers. Make the wrong options plausible, and vary where the right answer sits.
+
+Chapter: ${cName(ci)}
+
+Chapter text:
+${text}`,fresh?{cache:false}:{cache:{gcTime:86400000}});
+  const d=cleanStudy(raw);if(!d)throw{code:'invalid_json'};
+  study[ci]=d;delete S.studyQuiz[ci];delete S.studyKnown[ci];stCard=0;stFlip=false;save();
+  if(dbApi)dbApi.doc('podcast/study-c'+ci).set(Object.assign({},d,{asset:String(BOOK_DOC?.assetId||''),chapter:cName(ci),made:new Date().toISOString()})).catch(()=>{})}
+ catch(e){const c=e?.code;stErr=c==='cancelled'?'':c==='no_text'?'This chapter\'s text couldn\'t be read from the book.':c==='invalid_json'?'The study aids came back incomplete. Try again.':errCopy(c)}
+ stBusy='';softStudy()}
+const paras=t=>String(t).split(/\n\s*\n|\n/).map(s=>s.trim()).filter(Boolean).map(s=>`<p>${esc(s)}</p>`).join('');
+function stRecap(ci,d){const nx=CHAPTERS[ci][0];return`<div class="card stc"><p class="eyb">Chapter recap</p>${paras(d.recap)}</div>
+ <div class="row strow"><button class="btn" data-stmode="takeaways">Key takeaways ›</button><button class="btn ghost" data-jump="${nx}">Read the chapter</button></div>`}
+function stTake(d){return`<div class="card"><p class="eyb">${d.takeaways.length} key takeaways</p>${d.takeaways.map((t,i)=>`<div class="tk"><span class="tkn">${i+1}</span><div><b>${esc(t.title)}</b><p>${esc(t.detail)}</p>${t.action?`<p class="tka"><b>Try this:</b> ${esc(t.action)}</p>`:''}</div></div>`).join('')}</div>
+ <div class="row strow"><button class="btn" data-stmode="cards">Flashcards ›</button></div>`}
+function stCards(ci,d){const n=d.flashcards.length;if(stCard>=n)stCard=0;const k=S.studyKnown[ci]||{},kn=Object.keys(k).filter(i=>i<n).length,c=d.flashcards[stCard];
+ const done=kn>=n?`<div class="card" style="text-align:center"><p class="qbig">All ${n} known</p><p class="mute" style="margin:8px 0 12px">Nice work. Test yourself with the quiz, or go again.</p><div class="row" style="justify-content:center"><button class="btn" data-stmode="quiz">Take the quiz</button><button class="btn ghost" data-stresetfc>Start over</button></div></div>`:'';
+ return done+`<p class="fcinfo"><span>Card ${stCard+1} of ${n}</span><span class="mute">${kn} known</span></p>
+ <div class="fcw"><button class="fc${stFlip?' flip':''}" data-stflip aria-label="Flip card"><span class="ff"><small>Question</small><span class="fq">${esc(c.q)}</span><small style="opacity:.4;letter-spacing:.04em;text-transform:none;font-weight:500">Tap to see the answer</small></span><span class="fb" aria-hidden="${!stFlip}"><small>Answer</small><span class="fa">${esc(c.a)}</span></span></button></div>
+ <div class="fcbar"><button class="btn ghost" data-stnav="-1" aria-label="Previous card">‹</button><button class="btn ghost" data-stknow="0">Study again</button><button class="btn" data-stknow="1">Got it</button><button class="btn ghost" data-stnav="1" aria-label="Next card">›</button></div>
+ <div class="fcdots" aria-hidden="true">${d.flashcards.map((_,i)=>`<i class="${k[i]?'k':''}${i===stCard?' c':''}"></i>`).join('')}</div>`}
+function stQuiz(ci,d){const a=S.studyQuiz[ci]||[],n=d.quiz.length,ans=d.quiz.filter((_,i)=>a[i]!=null).length,right=d.quiz.filter((q,i)=>a[i]===q.answer).length;
+ const head=ans<n?`<p class="fcinfo"><span>${n} questions</span><span class="mute">${ans} answered · ${right} right</span></p>`:
+  `<div class="card"><div class="qsum"><div><p class="eyb" style="margin-bottom:6px">Your score</p><p class="qbig">${right} / ${n}</p></div><button class="btn ghost" data-stretake>Retake</button></div><p class="mute" style="margin:10px 0 0">${right===n?'Perfect. You\'ve got this chapter.':right>=n*.7?'Solid. Look over the ones you missed below.':'Worth another pass. Read the recap, then try again.'}</p></div>`;
+ return head+d.quiz.map((q,i)=>{const p=a[i];return`<div class="card"><p class="small mute" style="margin:0 0 4px">Question ${i+1}</p><p class="qq">${esc(q.q)}</p>
+  ${q.options.map((o,j)=>`<button class="qo${p!=null&&j===q.answer?' ok':''}${p===j&&j!==q.answer?' bad':''}" data-stq="${i}:${j}" ${p!=null?'disabled':''}><span class="ql">${'ABCD'[j]}</span><span>${esc(o)}</span></button>`).join('')}
+  ${p!=null?`<p class="qwhy">${p===q.answer?'<b>Right.</b>':'<b class="x">Not quite.</b>'} ${esc(q.why)}</p>`:''}</div>`}).join('')}
+function vStudy(has){
+ if(!has)return`<div class="card"><h3 style="margin-top:0">Study aids need the book</h3><p class="mute" style="margin:0">Once Krista's team uploads the book, every chapter gets a recap, key takeaways, flashcards and a quiz.</p></div>`;
+ const ci=Math.max(0,Math.min(CHAPTERS.length-1,+S.studyChap||0));if(!study[ci]&&!stLoad[ci])loadStudy(ci);const d=study[ci];
+ const sel=`<label class="f"><span>Chapter</span><select class="in" id="stSel">${CHAPTERS.map((c,i)=>`<option value="${i}" ${i===ci?'selected':''}>${esc(chapName(c))}</option>`).join('')}</select></label>`;
+ const modes=`<div class="seg" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:2px 0 14px">${[['recap','Recap'],['takeaways','Takeaways'],['cards','Flashcards'],['quiz','Quiz']].map(([k,l])=>`<button data-stmode="${k}" class="${S.studyMode===k?'on':''}" ${d?'':'disabled'} style="font-size:12.5px;padding:0 2px">${l}</button>`).join('')}</div>`;
+ let inner;
+ if(stBusy)inner=`<div class="card"><div class="stbusy"><i></i><p style="margin:0">${esc(stBusy)}</p></div></div>`;
+ else if(!d&&stLoad[ci]!=='done')inner='<p class="mute">Checking for study aids…</p>';
+ else if(!d)inner=`<div class="card"><h3 style="margin-top:0">Study aids for this chapter</h3><p class="mute">A short recap, the key takeaways with something to try this week, flashcards and a quiz. They're made once from the chapter, then ready for everyone.</p><button class="btn full" data-stmake>Make study aids</button>${stErr?`<p class="note" style="margin:12px 0 0">${esc(stErr)}</p>`:''}</div>`;
+ else inner=S.studyMode==='takeaways'?stTake(d):S.studyMode==='cards'?stCards(ci,d):S.studyMode==='quiz'?stQuiz(ci,d):stRecap(ci,d);
+ if(d&&!stBusy&&canEditBook)inner+=`<div class="card" style="margin-top:14px"><p style="font-weight:600;margin-bottom:6px">For Krista's team</p><p class="small mute">Only editors see this. Not happy with this chapter's study aids? Make a new set for everyone.</p><button class="btn ghost" data-stremake>Remake study aids</button>${stErr?`<p class="note" style="margin:12px 0 0">${esc(stErr)}</p>`:''}</div>`;
+ return sel+modes+inner}
+document.addEventListener('change',e=>{if(e.target.id!=='stSel')return;S.studyChap=+e.target.value;stCard=0;stFlip=false;stErr='';save();softStudy()});
+document.addEventListener('click',e=>{if(S.view!=='book')return;
+ const sm=e.target.closest('[data-stmode]');if(sm){S.studyMode=sm.dataset.stmode;stFlip=false;save();render();scrollTo(0,0);return}
+ if(e.target.closest('[data-stmake]')){makeStudy(+S.studyChap||0,false);return}
+ const rm=e.target.closest('[data-stremake]');if(rm){if(rm.dataset.sure){const ci=+S.studyChap||0;delete study[ci];makeStudy(ci,true)}else{rm.dataset.sure=1;rm.textContent='Tap again to remake it for everyone'}return}
+ if(e.target.closest('[data-stflip]')){stFlip=!stFlip;const f=document.querySelector('.fc');if(f){f.classList.toggle('flip',stFlip);f.querySelector('.fb')?.setAttribute('aria-hidden',String(!stFlip))}return}
+ const ci=+S.studyChap||0,d=study[ci];
+ const sn=e.target.closest('[data-stnav]');if(sn&&d){const n=d.flashcards.length;stCard=(stCard+Number(sn.dataset.stnav)+n)%n;stFlip=false;softStudy();return}
+ const sk=e.target.closest('[data-stknow]');if(sk&&d){const k=S.studyKnown[ci]=S.studyKnown[ci]||{};if(sk.dataset.stknow==='1')k[stCard]=1;else delete k[stCard];save();const n=d.flashcards.length;let nx=(stCard+1)%n;for(let s=0;s<n&&k[nx]&&Object.keys(k).length<n;s++)nx=(nx+1)%n;stCard=nx;stFlip=false;softStudy();return}
+ if(e.target.closest('[data-stresetfc]')){delete S.studyKnown[ci];stCard=0;stFlip=false;save();softStudy();return}
+ const sq=e.target.closest('[data-stq]');if(sq){const[qi,oi]=sq.dataset.stq.split(':').map(Number);const a=S.studyQuiz[ci]=S.studyQuiz[ci]||[];if(a[qi]==null){a[qi]=oi;save();softStudy()}return}
+ if(e.target.closest('[data-stretake]')){delete S.studyQuiz[ci];save();render();scrollTo(0,0);return}
+ const sg=e.target.closest('[data-stgo]');if(sg){S.studyChap=+sg.dataset.stgo;S.bookTab='study';S.studyMode='recap';stCard=0;stFlip=false;stErr='';save();render();scrollTo(0,0);return}});
+function vBook(){const tabs=`<div class="seg bktabs" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:14px">${[['read','Read'],['listen','Podcast'],['study','Study'],['chapters','Chapters'],['marks','Highlights']].map(([k,l])=>`<button data-btab="${k}" class="${S.bookTab===k?'on':''}">${l}</button>`).join('')}</div>`;
  let b='';const has=!!BOOK_DOC?.assetId;
- if(S.bookTab==='marks')b=vMarks();else if(S.bookTab==='listen')b=vPod(has);else if(S.bookTab==='chapters')b=CHAPTERS.map(c=>{const t=c[4]==='quiz'?{id:'quiz',name:'Readiness Scorecard'}:c[4]&&tool(c[4]);return`<div class="chap"><span class="pn">${c[0]}</span><div><div class="ti">${esc(c[2])}</div><div class="au">${esc(c[1])}</div><p class="su">${esc(c[3])}</p><div class="row">${has?`<button class="btn" data-jump="${c[0]}">Read</button>`:''}${t?`<button class="btn ghost" data-go="${t.id==='quiz'?'quiz':'tool:'+t.id}">${esc(t.name)}</button>`:''}</div></div></div>`}).join('');
+ if(S.bookTab==='marks')b=vMarks();else if(S.bookTab==='study')b=vStudy(has);else if(S.bookTab==='listen')b=vPod(has);else if(S.bookTab==='chapters')b=CHAPTERS.map((c,ci)=>{const t=c[4]==='quiz'?{id:'quiz',name:'Readiness Scorecard'}:c[4]&&tool(c[4]);return`<div class="chap"><span class="pn">${c[0]}</span><div><div class="ti">${esc(c[2])}</div><div class="au">${esc(c[1])}</div><p class="su">${esc(c[3])}</p><div class="row">${has?`<button class="btn" data-jump="${c[0]}">Read</button><button class="btn ghost" data-stgo="${ci}">Study</button>`:''}${t?`<button class="btn ghost" data-go="${t.id==='quiz'?'quiz':'tool:'+t.id}">${esc(t.name)}</button>`:''}</div></div></div>`}).join('');
  else if(!bookReady)b='<p class="mute">Checking for the book…</p>';
  else if(has)b=`<p class="small mute" style="margin:0 0 4px" id="rdChap">${esc(chapName(chapterAt(S.bookPage)))}</p><div class="zoom"><button id="penBtn" class="${hlMode?'on':''}" aria-pressed="${hlMode}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M4 21h8"/></svg>Highlighter</button>${[[1,'Fit'],[1.5,'150%'],[2,'200%']].map(([z,l])=>`<button data-zoom="${z}" class="${S.zoom===z?'on':''}">${l}</button>`).join('')}</div>
   <div class="reader" id="reader"><p class="mute small" id="rdMsg" style="padding:20px">Loading the book…</p></div>
