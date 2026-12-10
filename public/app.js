@@ -324,7 +324,7 @@ function hlDel(id){HL=HL.filter(x=>x.id!==id);saveLocalHL();drawHL();if(hlCol)hl
 const hlById=id=>HL.find(x=>x.id===id);
 const printedPg=p=>p-offset()>0?p-offset():p;
 function drawHL(){if(!PG||!PG.hl.isConnected)return;const s=PG.scale;
- PG.hl.innerHTML=HL.filter(h=>h.page===PG.n&&Array.isArray(h.r)).map(h=>{let o='';for(let i=0;i+3<h.r.length;i+=4)o+=`<i style="left:${h.r[i]*s}px;top:${h.r[i+1]*s}px;width:${h.r[i+2]*s}px;height:${h.r[i+3]*s}px;background:${HLC[h.c]||HLC.y}${hlEdit===h.id?';box-shadow:0 0 0 2px #121317':''}"></i>`;return o}).join('')}
+ PG.hl.innerHTML=HL.filter(h=>h.page===PG.n&&Array.isArray(h.r)).map(h=>{let o='';for(let i=0;i+3<h.r.length;i+=4)o+=`<i style="left:${h.r[i]*s}px;top:${h.r[i+1]*s}px;width:${h.r[i+2]*s}px;height:${h.r[i+3]*s}px;background:${hlHex(h.c)}${hlEdit===h.id?';box-shadow:0 0 0 2px #121317':''}"></i>`;return o}).join('')}
 async function addTextLayer(page,my){if(!PG||!window.pdfjsLib?.renderTextLayer)return;try{const tc=await page.getTextContent();if(my!==drawing||!PG.tl.isConnected)return;
  await pdfjsLib.renderTextLayer({textContentSource:tc,container:PG.tl,viewport:page.getViewport({scale:PG.scale}),textDivs:[]}).promise}catch(e){}}
 function selInfo(){const sel=getSelection();if(!sel||sel.isCollapsed||!sel.rangeCount||!PG||!PG.tl.isConnected)return null;const rg=sel.getRangeAt(0);if(!PG.tl.contains(rg.commonAncestorContainer))return null;
@@ -333,10 +333,42 @@ function selInfo(){const sel=getSelection();if(!sel||sel.isCollapsed||!sel.range
  rs.sort((a,c)=>a.y-c.y||a.x-c.x);const m=[];
  for(const r of rs){const l=m[m.length-1];if(l&&Math.abs(l.y-r.y)<Math.max(l.h,r.h)*.5&&r.x<=l.x+l.w+r.h){const x2=Math.max(l.x+l.w,r.x+r.w),y2=Math.max(l.y+l.h,r.y+r.h);l.x=Math.min(l.x,r.x);l.y=Math.min(l.y,r.y);l.w=x2-l.x;l.h=y2-l.y}else m.push(Object.assign({},r))}
  if(!m.length)return null;return{text:text.slice(0,1500),r:m.flatMap(r=>[r.x,r.y,r.w,r.h].map(v=>Math.round(v*10)/10))}}
-function hlNew(info,c){const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),page:PG.n,c,r:info.r,text:info.text,note:'',at:new Date().toISOString()};hlLast=c;try{localStorage.setItem('tpt-hlc',c)}catch(e){}hlPut(h);return h}
+function hlNew(info,c){const h={id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),page:PG.n,c,r:info.r,text:info.text,note:'',at:new Date().toISOString()};hlLast=c;updPenDot();try{localStorage.setItem('tpt-hlc',c)}catch(e){}hlPut(h);return h}
+const hlHex=c=>HLC[c]||(/^#[0-9a-f]{6}$/i.test(c)?c:HLC.y);
+const PAL=[['#FFE45C','Yellow'],['#FFC38A','Orange'],['#FFA8A0','Coral'],['#FFB0CF','Pink'],['#D9B8FF','Purple'],['#A9D1FF','Blue'],['#8FE3E0','Teal'],['#A7E8A0','Green'],['#D8F08A','Lime'],['#D5D8DF','Grey']];
+let hlCu=[];try{hlCu=(JSON.parse(localStorage.getItem('tpt-hlcu')||'[]')||[]).filter(c=>/^#[0-9a-f]{6}$/i.test(c)).slice(0,5)}catch(e){}
+let palCtx='bar',hlPick=false,hlPickT=0,hlPending='';
+const sameC=(a,b)=>String(hlHex(a)).toLowerCase()===String(hlHex(b)).toLowerCase();
+const palCur=()=>{const h=palCtx==='bar'&&hlEdit&&hlById(hlEdit);return h?h.c:hlLast};
+function updPenDot(){const d=$('#penCol');if(d){d.style.background=hlHex(hlLast);d.setAttribute('aria-label','Highlighter colour: '+((PAL.find(p=>sameC(p[0],hlLast))||[0,'custom'])[1]))}}
+const hlpal=document.createElement('div');hlpal.className='hlpal';hlpal.hidden=true;hlpal.setAttribute('role','dialog');hlpal.setAttribute('aria-label','Highlighter colour');document.body.appendChild(hlpal);
+['pointerdown','mousedown'].forEach(t=>hlpal.addEventListener(t,e=>{if(!e.target.closest('.cust'))e.preventDefault()}));
+function palHide(){hlpal.hidden=true;hlPick=false;clearTimeout(hlPickT)}
+function palShow(ctx){palCtx=ctx;const cur=palCur();
+ hlpal.className='hlpal';hlpal.style.bottom=ctx==='bar'&&!hlbar.hidden?(innerHeight-hlbar.getBoundingClientRect().top+10)+'px':'';
+ hlpal.innerHTML=`<div class="pt"><span>${ctx==='bar'?'Highlight colour':'Highlighter colour'}</span><button data-hlpx aria-label="Close">✕</button></div>
+ <div class="pg">${PAL.map(([c,n])=>`<button class="ps${sameC(c,cur)?' on':''}" data-hlp="${c}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
+ <p class="pl">Your colours</p><div class="cu"><label class="cust"><i></i>Custom<input type="color" id="hlCustom" value="${hlHex(cur).toLowerCase()}" aria-label="Pick a custom colour"></label>${hlCu.map(c=>`<button class="ps${sameC(c,cur)?' on':''}" data-hlp="${c}" style="background:${c};width:30px;height:30px" aria-label="Saved colour ${c}"></button>`).join('')}</div>`;
+ hlpal.hidden=false}
+function togglePal(ctx){if(!hlpal.hidden&&palCtx===ctx){palHide();return}palShow(ctx)}
+function pickColor(c){c=hlHex(c);hlLast=c;try{localStorage.setItem('tpt-hlc',c)}catch(e){}
+ const ctx=palCtx,mode=hlbar.dataset.mode,h=hlEdit&&hlById(hlEdit);palHide();
+ if(ctx==='bar'&&mode==='sel'&&hlSel&&PG){hlNew(hlSel,c);hlClear();updPenDot();return}
+ if(ctx==='bar'&&mode==='edit'&&h)hlPut(Object.assign({},h,{c}));
+ updPenDot();if(mode)showBar(mode)}
+hlpal.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.hlpx!==undefined){palHide();return}if(b.dataset.hlp)pickColor(b.dataset.hlp)});
+hlpal.addEventListener('click',e=>{if(e.target.closest('.cust')){hlPick=true;clearTimeout(hlPickT);hlPickT=setTimeout(()=>{hlPick=false},90000)}});
+hlpal.addEventListener('input',e=>{if(e.target.id==='hlCustom')hlPending=e.target.value});
+hlpal.addEventListener('change',e=>{if(e.target.id!=='hlCustom')return;const c=e.target.value;if(!/^#[0-9a-f]{6}$/i.test(c))return;hlCu=[c.toLowerCase()].concat(hlCu.filter(x=>x.toLowerCase()!==c.toLowerCase())).slice(0,5);try{localStorage.setItem('tpt-hlcu',JSON.stringify(hlCu))}catch(er){}hlPick=false;pickColor(c)});
+document.addEventListener('click',e=>{if(e.target.closest('#penCol')){togglePal('pen');return}
+ if(!hlpal.hidden&&!e.target.closest('.hlpal')&&!e.target.closest('[data-hla="more"]'))palHide()},true);
+function swBar(){const cur=palCtxBar();const q=Object.keys(HLC).map(k=>`<button class="sw${sameC(k,cur)?' on':''}" data-hlc="${k}" style="background:${HLC[k]}" aria-label="${HLN[k]}"></button>`).join('');
+ const custom=!Object.values(HLC).some(v=>sameC(v,cur));
+ return q+`<button class="sw more${custom?' on':''}" data-hla="more" ${custom?`style="background:${hlHex(cur)}" `:''}aria-label="More colours${custom?' (custom colour in use)':''}"></button>`}
+function palCtxBar(){const h=hlEdit&&hlById(hlEdit);return h?h.c:hlLast}
 const hlbar=document.createElement('div');hlbar.className='hlbar';hlbar.hidden=true;hlbar.setAttribute('role','toolbar');hlbar.setAttribute('aria-label','Highlight');document.body.appendChild(hlbar);
-function showBar(mode){clearTimeout(hlHideT);if(!mode){hlbar.hidden=true;hlbar.dataset.mode='';return}
- const sw=Object.keys(HLC).map(k=>`<button class="sw" data-hlc="${k}" style="background:${HLC[k]}" aria-label="${HLN[k]}"></button>`).join('');
+function showBar(mode){clearTimeout(hlHideT);if(!mode){palHide();hlbar.hidden=true;hlbar.dataset.mode='';return}
+ const sw=swBar();
  hlbar.innerHTML=mode==='sel'?`<span class="hll">Highlight</span>${sw}<button class="hlb" data-hla="ask">Ask</button><button class="hlx" data-hla="close" aria-label="Close">✕</button>`
   :`${sw}<button class="hlb" data-hla="note">Note</button><button class="hlb" data-hla="ask">Ask</button><button class="hlb" data-hla="del">Delete</button><button class="hlx" data-hla="close" aria-label="Close">✕</button>`;
  hlbar.dataset.mode=mode;hlbar.hidden=false}
@@ -347,12 +379,12 @@ function openNote(id){hlClear();S.bookTab='marks';save();render();setTimeout(()=
 ['pointerdown','mousedown'].forEach(t=>hlbar.addEventListener(t,e=>e.preventDefault()));
 hlbar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const mode=hlbar.dataset.mode;const h=hlEdit&&hlById(hlEdit);
  if(b.dataset.hlc){if(mode==='sel'&&hlSel&&PG){hlNew(hlSel,b.dataset.hlc);hlClear()}else if(h){hlPut(Object.assign({},h,{c:b.dataset.hlc}));hlLast=b.dataset.hlc;try{localStorage.setItem('tpt-hlc',hlLast)}catch(e){}}return}
- const a=b.dataset.hla;if(a==='close')return hlClear();
+ const a=b.dataset.hla;if(a==='close')return hlClear();if(a==='more'){togglePal('bar');return}
  if(a==='ask'){if(mode==='sel'&&hlSel&&PG)askAbout(hlSel.text,PG.n);else if(h)askAbout(h.text,h.page);return}
  if(a==='note'&&h)return openNote(h.id);
  if(a==='del'&&h){hlDel(h.id);hlClear()}});
 document.addEventListener('selectionchange',()=>{if(pen||S.view!=='book'||S.bookTab!=='read')return;const info=selInfo();
- if(info){hlSel=info;hlEdit=null;drawHL();showBar('sel')}else if(hlbar.dataset.mode==='sel'){clearTimeout(hlHideT);hlHideT=setTimeout(()=>{if(!selInfo()){hlSel=null;showBar(null)}},400)}});
+ if(info){hlSel=info;hlEdit=null;drawHL();showBar('sel')}else if(hlbar.dataset.mode==='sel'){clearTimeout(hlHideT);hlHideT=setTimeout(()=>{if(!selInfo()&&!hlPick){hlSel=null;showBar(null)}},400)}});
 function rawCaret(x,y){if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);return p&&{n:p.offsetNode,o:p.offset}}if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);return r&&{n:r.startContainer,o:r.startOffset}}return null}
 function caretAt(x,y){let p=rawCaret(x,y);if(p&&p.n.nodeType===3&&PG&&PG.tl.contains(p.n))return p;if(!PG)return null;let best=null,bs=1e9;for(const sp of PG.tl.querySelectorAll('span')){if(!sp.firstChild||sp.firstChild.nodeType!==3||!sp.textContent.trim())continue;const r=sp.getBoundingClientRect();if(!r.height)continue;const dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0,dx=x<r.left?r.left-x:x>r.right?x-r.right:0,sc=dy*6+dx;if(sc<bs){bs=sc;best=[sp,r]}}if(!best)return null;const [sp,r]=best;p=rawCaret(Math.min(Math.max(x,r.left+.5),r.right-.5),r.top+r.height/2);if(p&&p.n.nodeType===3&&sp.contains(p.n))return p;return{n:sp.firstChild,o:x<r.left?0:sp.firstChild.length}}
 document.addEventListener('pointerdown',e=>{const tl=e.target.closest&&e.target.closest('.textLayer.pen');if(!tl)return;e.preventDefault();pen={x:e.clientX,y:e.clientY};hlEdit=null;showBar(null);try{tl.setPointerCapture(e.pointerId)}catch(err){}});
@@ -374,7 +406,7 @@ document.addEventListener('input',e=>{const t=e.target.closest&&e.target.closest
 function vMarks(){if(!HL.length)return`<div class="card"><h3 style="margin-top:0">No highlights yet</h3><p class="mute" style="margin:0">In the Read tab, select any text and tap a colour. On a phone, tap Highlighter and drag across a line. Your highlights are saved to your account, and only you can see them.</p></div>`;
  const list=HL.slice().sort((a,b)=>a.page-b.page||((a.r||[])[1]||0)-((b.r||[])[1]||0));let last='',o=`<p class="small mute" style="margin:0 0 4px">${HL.length} highlight${HL.length>1?'s':''} · only you can see these</p>`;
  for(const h of list){const c=chapName(chapterAt(h.page));if(c!==last){o+=`<h3>${esc(c)}</h3>`;last=c}
-  o+=`<div class="card hlcard" id="hl-${esc(h.id)}" style="box-shadow:inset 5px 0 0 ${HLC[h.c]||HLC.y},var(--sh)"><p class="hlq">“${esc(h.text)}”</p><p class="small mute" style="margin:0 0 8px">Page ${printedPg(h.page)}</p>
+  o+=`<div class="card hlcard" id="hl-${esc(h.id)}" style="box-shadow:inset 5px 0 0 ${hlHex(h.c)},var(--sh)"><p class="hlq">“${esc(h.text)}”</p><p class="small mute" style="margin:0 0 8px">Page ${printedPg(h.page)}</p>
   <textarea class="in hlnote" data-hlnote="${esc(h.id)}" rows="2" placeholder="Add a note…" aria-label="Note for this highlight">${esc(h.note||'')}</textarea>
   <div class="row" style="margin-top:10px"><button class="btn ghost" data-hlgo="${esc(h.id)}">Go to page</button><button class="btn ghost" data-hlask="${esc(h.id)}">Ask about this</button><button class="btn ghost" data-hldel="${esc(h.id)}">Delete</button></div></div>`}
  return o}
@@ -460,7 +492,7 @@ function vBook(){const tabs=`<div class="seg bktabs" style="grid-template-column
  let b='';const has=!!BOOK_DOC?.assetId;
  if(S.bookTab==='marks')b=vMarks();else if(S.bookTab==='study')b=vStudy(has);else if(S.bookTab==='listen')b=vPod(has);else if(S.bookTab==='chapters')b=CHAPTERS.map((c,ci)=>{const t=c[4]==='quiz'?{id:'quiz',name:'Readiness Scorecard'}:c[4]&&tool(c[4]);return`<div class="chap"><span class="pn">${c[0]}</span><div><div class="ti">${esc(c[2])}</div><div class="au">${esc(c[1])}</div><p class="su">${esc(c[3])}</p><div class="row">${has?`<button class="btn" data-jump="${c[0]}">Read</button><button class="btn ghost" data-stgo="${ci}">Study</button>`:''}${t?`<button class="btn ghost" data-go="${t.id==='quiz'?'quiz':'tool:'+t.id}">${esc(t.name)}</button>`:''}</div></div></div>`}).join('');
  else if(!bookReady)b='<p class="mute">Checking for the book…</p>';
- else if(has)b=`<p class="small mute" style="margin:0 0 4px" id="rdChap">${esc(chapName(chapterAt(S.bookPage)))}</p><div class="zoom"><button id="penBtn" class="${hlMode?'on':''}" aria-pressed="${hlMode}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M4 21h8"/></svg>Highlighter</button>${[[1,'Fit'],[1.5,'150%'],[2,'200%']].map(([z,l])=>`<button data-zoom="${z}" class="${S.zoom===z?'on':''}">${l}</button>`).join('')}</div>
+ else if(has)b=`<p class="small mute" style="margin:0 0 4px" id="rdChap">${esc(chapName(chapterAt(S.bookPage)))}</p><div class="zoom"><button id="penBtn" class="${hlMode?'on':''}" aria-pressed="${hlMode}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M4 21h8"/></svg>Highlighter</button><button id="penCol" style="background:${hlHex(hlLast)}" aria-label="Highlighter colour"></button>${[[1,'Fit'],[1.5,'150%'],[2,'200%']].map(([z,l])=>`<button data-zoom="${z}" class="${S.zoom===z?'on':''}">${l}</button>`).join('')}</div>
   <div class="reader" id="reader"><p class="mute small" id="rdMsg" style="padding:20px">Loading the book…</p></div>
   <div class="rbar"><button class="btn ghost" data-turn="-1" aria-label="Previous page">‹</button><span class="pg">Page <input class="in" id="pgIn" type="number" inputmode="numeric" min="1" value="${S.bookPage}"> <span id="pgTot"></span></span><button class="btn" data-turn="1" aria-label="Next page">›</button></div>
   <p class="small mute">Swipe or use the arrows to turn pages. Select text to highlight it, or tap Highlighter and drag across a line.</p>`;
