@@ -1,0 +1,28 @@
+{
+  "name": "top-marketer-toolkit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Companion app for Krista Mashore's book Top Producer = Top Marketer. Buyers sign in with the password from their GHL purchase.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "local": "next build && next start -H 127.0.0.1 -p 3777",
+    "local:start": "next start -H 127.0.0.1 -p 3777",
+    "typecheck": "tsc --noEmit",
+    "check:app": "node --check public/app.js && node --check public/runtime.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "@vercel/blob": "^2.9.0",
+    "next": "^15.5.29",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}
