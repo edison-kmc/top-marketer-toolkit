@@ -81,9 +81,9 @@ const EVENTS={
 /* ---------- state ---------- */
 const SAMPLE_P={name:'Jordan Reyes',market:'Elk Grove, CA',farm:'Laguna West',niche:'move-up families',exp:'1–3 years',sample:true};
 const SAMPLE_A=[2,1,0,1,1,0,0,0,1,2,1,1,2,1,0];
-let S={profile:Object.assign({},SAMPLE_P),answers:SAMPLE_A.slice(),checks:{packet:{0:1,2:1,3:1},roadmap:{0:1,1:1,2:1,3:1,4:1}},dropStart:null,event:'Community Date Night',fields:{},ads:900,tb:{calls:8,repeat:5,prep:4,appts:4},theme:'auto',bookPage:1,bookTab:'read',zoom:1,podChap:1,podPos:{},podRate:1,studyChap:1,studyMode:'recap',studyKnown:{},studyQuiz:{},view:'home'};
+let S={profile:Object.assign({},SAMPLE_P),answers:SAMPLE_A.slice(),checks:{packet:{0:1,2:1,3:1},roadmap:{0:1,1:1,2:1,3:1,4:1}},dropStart:null,event:'Community Date Night',fields:{},ads:900,tb:{calls:8,repeat:5,prep:4,appts:4},theme:'auto',bookPage:1,bookTab:'read',zoom:1,podChap:1,podPos:{},podRate:1,readMode:'text',txChap:0,txSize:2,txPos:{},studyChap:1,studyMode:'recap',studyKnown:{},studyQuiz:{},view:'home'};
 try{const r=localStorage.getItem('tpt-v1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
-const save=()=>{try{localStorage.setItem('tpt-v1',JSON.stringify({profile:S.profile,answers:S.answers,checks:S.checks,dropStart:S.dropStart,event:S.event,fields:S.fields,ads:S.ads,tb:S.tb,theme:S.theme,podChap:S.podChap,podPos:S.podPos,podRate:S.podRate,bookPage:S.bookPage,bookTab:S.bookTab,zoom:S.zoom,studyChap:S.studyChap,studyMode:S.studyMode,studyKnown:S.studyKnown,studyQuiz:S.studyQuiz}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('tpt-v1',JSON.stringify({profile:S.profile,answers:S.answers,checks:S.checks,dropStart:S.dropStart,event:S.event,fields:S.fields,ads:S.ads,tb:S.tb,theme:S.theme,podChap:S.podChap,podPos:S.podPos,podRate:S.podRate,bookPage:S.bookPage,bookTab:S.bookTab,zoom:S.zoom,readMode:S.readMode,txChap:S.txChap,txSize:S.txSize,txPos:S.txPos,studyChap:S.studyChap,studyMode:S.studyMode,studyKnown:S.studyKnown,studyQuiz:S.studyQuiz}))}catch(e){}};
 const chats={ask:[],coach:[]};
 let sample=null,aiState='pending';
 (async()=>{try{sample=window.claude?await window.claude.use('sample'):null}catch(e){sample=null}aiState=sample?'on':'off';if(S.view.startsWith('tool:')||S.view==='ask')render()})();
@@ -323,7 +323,7 @@ function hlPut(h){const i=HL.findIndex(x=>x.id===h.id);if(i>=0)HL[i]=h;else HL.p
 function hlDel(id){HL=HL.filter(x=>x.id!==id);saveLocalHL();drawHL();if(hlCol)hlCol.doc(id).delete().catch(()=>{})}
 const hlById=id=>HL.find(x=>x.id===id);
 const printedPg=p=>p-offset()>0?p-offset():p;
-function drawHL(){if(!PG||!PG.hl.isConnected)return;const s=PG.scale;
+function drawHL(){txMarks();if(!PG||!PG.hl.isConnected)return;const s=PG.scale;
  PG.hl.innerHTML=HL.filter(h=>h.page===PG.n&&Array.isArray(h.r)).map(h=>{let o='';for(let i=0;i+3<h.r.length;i+=4)o+=`<i style="left:${h.r[i]*s}px;top:${h.r[i+1]*s}px;width:${h.r[i+2]*s}px;height:${h.r[i+3]*s}px;background:${hlHex(h.c)}${hlEdit===h.id?';box-shadow:0 0 0 2px #121317':''}"></i>`;return o}).join('')}
 async function addTextLayer(page,my){if(!PG||!window.pdfjsLib?.renderTextLayer)return;try{const tc=await page.getTextContent();if(my!==drawing||!PG.tl.isConnected)return;
  await pdfjsLib.renderTextLayer({textContentSource:tc,container:PG.tl,viewport:page.getViewport({scale:PG.scale}),textDivs:[]}).promise}catch(e){}}
@@ -353,6 +353,7 @@ function palShow(ctx){palCtx=ctx;const cur=palCur();
 function togglePal(ctx){if(!hlpal.hidden&&palCtx===ctx){palHide();return}palShow(ctx)}
 function pickColor(c){c=hlHex(c);hlLast=c;try{localStorage.setItem('tpt-hlc',c)}catch(e){}
  const ctx=palCtx,mode=hlbar.dataset.mode,h=hlEdit&&hlById(hlEdit);palHide();
+ if(ctx==='bar'&&mode==='sel'&&hlSel&&hlSel.k==='t'){txNew(hlSel,c);hlClear();updPenDot();return}
  if(ctx==='bar'&&mode==='sel'&&hlSel&&PG){hlNew(hlSel,c);hlClear();updPenDot();return}
  if(ctx==='bar'&&mode==='edit'&&h)hlPut(Object.assign({},h,{c}));
  updPenDot();if(mode)showBar(mode)}
@@ -373,18 +374,18 @@ function showBar(mode){clearTimeout(hlHideT);if(!mode){palHide();hlbar.hidden=tr
   :`${sw}<button class="hlb" data-hla="note">Note</button><button class="hlb" data-hla="ask">Ask</button><button class="hlb" data-hla="del">Delete</button><button class="hlx" data-hla="close" aria-label="Close">✕</button>`;
  hlbar.dataset.mode=mode;hlbar.hidden=false}
 function hlClear(){hlEdit=null;hlSel=null;try{getSelection().removeAllRanges()}catch(e){}showBar(null);drawHL()}
-function askAbout(text,page){const q=`Explain this passage from page ${printedPg(page)} of the book and how I can use it in my business: "${String(text).slice(0,700)}"`;hlClear();go('ask');
+function askAbout(text,page,ch){const q=`Explain this passage from ${page!=null?'page '+printedPg(page)+' of the book':'the chapter “'+ch+'”'} and how I can use it in my business: "${String(text).slice(0,700)}"`;hlClear();go('ask');
  setTimeout(()=>{const i=$('#chatIn');if(i&&!i.disabled){i.value=q;i.focus();try{i.setSelectionRange(q.length,q.length)}catch(e){}}},60)}
 function openNote(id){hlClear();S.bookTab='marks';save();render();setTimeout(()=>{const el=document.getElementById('hl-'+id);if(el){el.scrollIntoView({block:'center'});el.querySelector('textarea')?.focus()}},60)}
 ['pointerdown','mousedown'].forEach(t=>hlbar.addEventListener(t,e=>e.preventDefault()));
 hlbar.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const mode=hlbar.dataset.mode;const h=hlEdit&&hlById(hlEdit);
- if(b.dataset.hlc){if(mode==='sel'&&hlSel&&PG){hlNew(hlSel,b.dataset.hlc);hlClear()}else if(h){hlPut(Object.assign({},h,{c:b.dataset.hlc}));hlLast=b.dataset.hlc;try{localStorage.setItem('tpt-hlc',hlLast)}catch(e){}}return}
+ if(b.dataset.hlc){if(mode==='sel'&&hlSel&&hlSel.k==='t'){txNew(hlSel,b.dataset.hlc);hlClear()}else if(mode==='sel'&&hlSel&&PG){hlNew(hlSel,b.dataset.hlc);hlClear()}else if(h){hlPut(Object.assign({},h,{c:b.dataset.hlc}));hlLast=b.dataset.hlc;try{localStorage.setItem('tpt-hlc',hlLast)}catch(e){}}return}
  const a=b.dataset.hla;if(a==='close')return hlClear();if(a==='more'){togglePal('bar');return}
- if(a==='ask'){if(mode==='sel'&&hlSel&&PG)askAbout(hlSel.text,PG.n);else if(h)askAbout(h.text,h.page);return}
+ if(a==='ask'){if(mode==='sel'&&hlSel&&hlSel.k==='t')askAbout(hlSel.text,null,txTitle(hlSel.ch));else if(mode==='sel'&&hlSel&&PG)askAbout(hlSel.text,PG.n);else if(h)askAbout(h.text,h.k==='t'?null:h.page,h.k==='t'?txTitle(h.ch):'');return}
  if(a==='note'&&h)return openNote(h.id);
  if(a==='del'&&h){hlDel(h.id);hlClear()}});
-document.addEventListener('selectionchange',()=>{if(pen||S.view!=='book'||S.bookTab!=='read')return;const info=selInfo();
- if(info){hlSel=info;hlEdit=null;drawHL();showBar('sel')}else if(hlbar.dataset.mode==='sel'){clearTimeout(hlHideT);hlHideT=setTimeout(()=>{if(!selInfo()&&!hlPick){hlSel=null;showBar(null)}},400)}});
+document.addEventListener('selectionchange',()=>{if(pen||S.view!=='book'||S.bookTab!=='read')return;const info=selInfo()||txSel();
+ if(info){hlSel=info;hlEdit=null;drawHL();showBar('sel')}else if(hlbar.dataset.mode==='sel'){clearTimeout(hlHideT);hlHideT=setTimeout(()=>{if(!selInfo()&&!txSel()&&!hlPick){hlSel=null;showBar(null)}},400)}});
 function rawCaret(x,y){if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);return p&&{n:p.offsetNode,o:p.offset}}if(document.caretRangeFromPoint){const r=document.caretRangeFromPoint(x,y);return r&&{n:r.startContainer,o:r.startOffset}}return null}
 function caretAt(x,y){let p=rawCaret(x,y);if(p&&p.n.nodeType===3&&PG&&PG.tl.contains(p.n))return p;if(!PG)return null;let best=null,bs=1e9;for(const sp of PG.tl.querySelectorAll('span')){if(!sp.firstChild||sp.firstChild.nodeType!==3||!sp.textContent.trim())continue;const r=sp.getBoundingClientRect();if(!r.height)continue;const dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0,dx=x<r.left?r.left-x:x>r.right?x-r.right:0,sc=dy*6+dx;if(sc<bs){bs=sc;best=[sp,r]}}if(!best)return null;const [sp,r]=best;p=rawCaret(Math.min(Math.max(x,r.left+.5),r.right-.5),r.top+r.height/2);if(p&&p.n.nodeType===3&&sp.contains(p.n))return p;return{n:sp.firstChild,o:x<r.left?0:sp.firstChild.length}}
 document.addEventListener('pointerdown',e=>{const tl=e.target.closest&&e.target.closest('.textLayer.pen');if(!tl)return;e.preventDefault();pen={x:e.clientX,y:e.clientY};hlEdit=null;showBar(null);try{tl.setPointerCapture(e.pointerId)}catch(err){}});
@@ -394,21 +395,86 @@ document.addEventListener('pointerup',()=>{if(!pen)return;pen=null;const info=se
 document.addEventListener('pointercancel',()=>{pen=null});
 document.addEventListener('click',e=>{
  if(e.target.closest('#penBtn')){hlMode=!hlMode;const b=e.target.closest('#penBtn');b.classList.toggle('on',hlMode);b.setAttribute('aria-pressed',hlMode);PG?.tl.classList.toggle('pen',hlMode);hlClear();return}
+ const mk=e.target.closest('mark.hlm');if(mk){const s=getSelection();if(s&&!s.isCollapsed)return;hlEdit=mk.dataset.hl;hlSel=null;drawHL();showBar('edit');return}
+ if(hlEdit&&e.target.closest('#tx')){hlClear();return}
  const tl=e.target.closest('.textLayer');
  if(tl&&PG&&!hlMode){const s=getSelection();if(s&&!s.isCollapsed)return;const b=PG.wrap.getBoundingClientRect(),x=(e.clientX-b.left)/PG.scale,y=(e.clientY-b.top)/PG.scale;
   const hit=HL.find(h=>h.page===PG.n&&Array.isArray(h.r)&&h.r.some((v,i)=>i%4===0&&x>=v&&x<=v+h.r[i+2]&&y>=h.r[i+1]&&y<=h.r[i+1]+h.r[i+3]));
   if(hit){hlEdit=hit.id;hlSel=null;drawHL();showBar('edit')}else if(hlEdit)hlClear();return}
- const g=e.target.closest('[data-hlgo]');if(g){const h=hlById(g.dataset.hlgo);if(h){S.bookPage=h.page;S.bookTab='read';save();render();window.scrollTo(0,0)}return}
- const k=e.target.closest('[data-hlask]');if(k){const h=hlById(k.dataset.hlask);if(h)askAbout(h.text,h.page);return}
+ const g=e.target.closest('[data-hlgo]');if(g){const h=hlById(g.dataset.hlgo);if(h&&h.k==='t'){const ti=TXC.findIndex(x=>x.id===h.ch);if(ti>=0){S.txChap=ti;S.txPos[ti]=h.p;S.readMode='text';txFlash=h.id;S.bookTab='read';save();render();window.scrollTo(0,0)}}else if(h){S.bookPage=h.page;S.readMode='pages';S.bookTab='read';save();render();window.scrollTo(0,0)}return}
+ const k=e.target.closest('[data-hlask]');if(k){const h=hlById(k.dataset.hlask);if(h)askAbout(h.text,h.k==='t'?null:h.page,h.k==='t'?txTitle(h.ch):'');return}
  const d=e.target.closest('[data-hldel]');if(d){hlDel(d.dataset.hldel);if(S.view==='book'&&S.bookTab==='marks'){const y=scrollY;render();scrollTo(0,y)}return}
  if(e.target.closest('[data-btab]'))hlClear()});
 document.addEventListener('input',e=>{const t=e.target.closest&&e.target.closest('[data-hlnote]');if(!t)return;clearTimeout(hlNoteT);hlNoteT=setTimeout(()=>{const h=hlById(t.dataset.hlnote);if(h&&h.note!==t.value)hlPut(Object.assign({},h,{note:t.value.slice(0,2000)}))},700)});
-function vMarks(){if(!HL.length)return`<div class="card"><h3 style="margin-top:0">No highlights yet</h3><p class="mute" style="margin:0">In the Read tab, select any text and tap a colour. On a phone, tap Highlighter and drag across a line. Your highlights are saved to your account, and only you can see them.</p></div>`;
- const list=HL.slice().sort((a,b)=>a.page-b.page||((a.r||[])[1]||0)-((b.r||[])[1]||0));let last='',o=`<p class="small mute" style="margin:0 0 4px">${HL.length} highlight${HL.length>1?'s':''} · only you can see these</p>`;
- for(const h of list){const c=chapName(chapterAt(h.page));if(c!==last){o+=`<h3>${esc(c)}</h3>`;last=c}
-  o+=`<div class="card hlcard" id="hl-${esc(h.id)}" style="box-shadow:inset 5px 0 0 ${hlHex(h.c)},var(--sh)"><p class="hlq">“${esc(h.text)}”</p><p class="small mute" style="margin:0 0 8px">Page ${printedPg(h.page)}</p>
+/* ---------- typed reader: the book as text ---------- */
+const TXC=[{id:'f',title:'Foreword',kicker:''}].concat(CHAPTERS.map((c,i)=>({id:String(i),title:c[2],kicker:c[1]===c[2]?'':c[1]})));
+const TXS=[16,17,18,20,22],txName=x=>x.kicker?x.kicker+': '+x.title:x.title,txTitle=id=>(TXC.find(x=>x.id===id)||{title:'the book'}).title;
+let txDocs={},txState={},txP={},txFlash='',txRT=0,txT=0;
+const txIdx=()=>Math.max(0,Math.min(TXC.length-1,+S.txChap||0));
+const cleanTx=d=>{const b=d&&Array.isArray(d.b)?d.b.filter(x=>typeof x==='string'&&x.trim()):[];return b.length>2?b:null};
+function loadTx(i,pre){if(txP[i])return txP[i];if(!dbApi){if(bookReady)txState[i]='none';return Promise.resolve(null)}txState[i]='loading';
+ return txP[i]=(async()=>{try{const s=await dbApi.doc('book/tx'+TXC[i].id).get();const b=s.exists?cleanTx(s.data()):null;txState[i]=b?'ok':'none';if(b)txDocs[i]=b;return b}catch(e){txState[i]='none';return null}})()
+  .then(b=>{if(S.view==='book'&&S.bookTab==='read'&&txIdx()===i&&!$('#tx'))render();if(b&&!pre&&i+1<TXC.length)loadTx(i+1,true);return b})}
+const getTx=i=>loadTx(i);
+function txMode(has){const st=txState[txIdx()];if(S.readMode==='pages'&&has)return'pages';if(st==='none')return has?'pages':'none';return'text'}
+const modeSw=(has,eff)=>has?`<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 12px">${[['text','Reader'],['pages','Book pages']].map(([k,l])=>`<button data-rmode="${k}" class="${eff===k?'on':''}">${l}</button>`).join('')}</div>`:'';
+function txBlock(t,list){if(!list.length)return esc(t);const cuts=new Set([0,t.length]);list.forEach(h=>{cuts.add(Math.max(0,Math.min(t.length,h.s)));cuts.add(Math.max(0,Math.min(t.length,h.e)))});
+ const pts=[...cuts].sort((a,b)=>a-b),ord=list.slice().sort((a,b)=>String(a.at).localeCompare(String(b.at)));let o='';
+ for(let k=0;k<pts.length-1;k++){const a=pts[k],e=pts[k+1];if(a===e)continue;const seg=esc(t.slice(a,e)),cov=ord.filter(h=>h.s<=a&&h.e>=e);
+  if(!cov.length){o+=seg;continue}const top=cov[cov.length-1];o+=`<mark class="hlm${hlEdit===top.id?' ed':''}" data-hl="${esc(top.id)}" style="background:${hlHex(top.c)}">${seg}</mark>`}
+ return o}
+const txByBlock=ch=>{const by={};HL.forEach(h=>{if(h.k==='t'&&h.ch===ch&&Number.isInteger(h.p)&&Number.isInteger(h.s)&&Number.isInteger(h.e))(by[h.p]=by[h.p]||[]).push(h)});return by};
+function txMarks(){const art=$('#tx');if(!art)return;const i=txIdx(),b=txDocs[i];if(!b)return;const by=txByBlock(TXC[i].id);
+ art.querySelectorAll('p[data-bi]').forEach(el=>{const k=+el.dataset.bi,l=by[k]||[],sig=l.map(h=>[h.id,h.c,h.s,h.e,h.at].join(':')).join('|')+(l.some(h=>h.id===hlEdit)?'E'+hlEdit:'');if((el.dataset.sig||'')===sig)return;el.dataset.sig=sig;el.innerHTML=txBlock(b[k],l)})}
+function vTx(has){const i=txIdx(),c=TXC[i];loadTx(i);const b=txDocs[i],z=Math.max(0,Math.min(TXS.length-1,+S.txSize||0));
+ const tool=`<div class="txtool"><select class="in" id="txSel" aria-label="Chapter">${TXC.map((x,k)=>`<option value="${k}" ${k===i?'selected':''}>${esc(txName(x))}</option>`).join('')}</select><div class="txsz"><button data-txsz="-1" aria-label="Smaller text" style="font-size:13px" ${z<=0?'disabled':''}>A</button><button data-txsz="1" aria-label="Larger text" style="font-size:20px" ${z>=TXS.length-1?'disabled':''}>A</button></div></div>`;
+ if(!b)return modeSw(has,'text')+tool+`<div class="tx" style="--txs:${TXS[z]}px"><p class="mute" style="margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:15px">Opening the chapter…</p></div>`;
+ const by=txByBlock(c.id),heads=b.map((x,k)=>x[0]==='#'?[k,x.slice(1)]:null).filter(Boolean),words=b.reduce((n,x)=>n+x.split(/\s+/).length,0),mins=Math.max(1,Math.round(words/230));
+ let body='';b.forEach((x,k)=>{if(x[0]==='#')body+=`<h2 data-bi="${k}">${esc(x.slice(1))}</h2>`;else body+=`<p data-bi="${k}"${i===0&&k>=b.length-2?' class="sig"':''}>${txBlock(x,by[k]||[])}</p>`});
+ const art=`${c.kicker?`<p class="kick">${esc(c.kicker)}</p>`:''}<h1>${esc(c.title)}</h1><p class="meta">${mins} min read</p>${heads.length>1?`<details class="txtoc"><summary>In this chapter</summary>${heads.map(([k,t])=>`<a href="#" data-txgo="${k}">${esc(t)}</a>`).join('')}</details>`:''}${body}`;
+ return modeSw(has,'text')+tool+`<article class="tx" id="tx" style="--txs:${TXS[z]}px">${art}</article>
+ <div class="txnav">${i>0?`<button class="btn ghost" data-txch="${i-1}">‹ Previous</button>`:'<span></span>'}${i<TXC.length-1?`<button class="btn" data-txch="${i+1}">Next chapter ›</button>`:'<span></span>'}</div>
+ ${i>0?`<button class="btn ghost full" data-stgo="${i-1}" style="margin-bottom:12px">Study this chapter</button>`:''}
+ <p class="small mute">Select text to highlight it. Tap a highlight to change its colour, add a note or delete it.</p>`}
+function txAnchor(){const art=$('#tx');if(!art)return;let cur=0;for(const el of art.querySelectorAll('[data-bi]')){if(el.getBoundingClientRect().bottom>70){cur=+el.dataset.bi;break}}if(cur>2)S.txPos[txIdx()]=cur;else delete S.txPos[txIdx()]}
+function txTrack(){clearTimeout(txT);txT=setTimeout(()=>{if(S.view!=='book'||S.bookTab!=='read'||!$('#tx'))return;txAnchor();save()},350)}
+addEventListener('scroll',txTrack,{passive:true});
+function txAfter(){if(!$('#tx'))return;txMarks();clearTimeout(txRT);txRT=setTimeout(()=>{const a=$('#tx');if(!a)return;const k=+S.txPos[txIdx()]||0;if(k>0)a.querySelector(`[data-bi="${k}"]`)?.scrollIntoView({block:'start'});
+  if(txFlash){const m=a.querySelector(`mark[data-hl="${txFlash}"]`);if(m){m.classList.add('flash');setTimeout(()=>m.classList.remove('flash'),2300)}txFlash=''}},40)}
+function offIn(el,node,off){const r=document.createRange();r.selectNodeContents(el);r.setEnd(node,off);return r.toString().length}
+function txSel(){const sel=getSelection();if(!sel||sel.isCollapsed||!sel.rangeCount)return null;const art=$('#tx');if(!art)return null;const rg=sel.getRangeAt(0);if(!art.contains(rg.commonAncestorContainer))return null;
+ const i=txIdx(),b=txDocs[i];if(!b)return null;const parts=[];
+ art.querySelectorAll('p[data-bi]').forEach(el=>{if(!rg.intersectsNode(el))return;const k=+el.dataset.bi,t=b[k],len=t.length,r2=document.createRange();r2.selectNodeContents(el);
+  let s=rg.compareBoundaryPoints(Range.START_TO_START,r2)<=0?0:offIn(el,rg.startContainer,rg.startOffset),e=rg.compareBoundaryPoints(Range.END_TO_END,r2)>=0?len:offIn(el,rg.endContainer,rg.endOffset);
+  while(s<e&&/\s/.test(t[s]))s++;while(e>s&&/\s/.test(t[e-1]))e--;if(e-s>=2)parts.push({p:k,s,e})});
+ if(!parts.length||parts.length>25)return null;return{k:'t',ch:TXC[i].id,parts,text:parts.map(x=>b[x.p].slice(x.s,x.e)).join(' ').slice(0,1500)}}
+function txNew(info,c){const b=txDocs[txIdx()];if(!b)return;info.parts.forEach((x,n)=>hlPut({id:'h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k:'t',ch:info.ch,p:x.p,s:x.s,e:x.e,c,text:b[x.p].slice(x.s,x.e).slice(0,1500),note:'',at:new Date().toISOString()}));
+ hlLast=c;updPenDot();try{localStorage.setItem('tpt-hlc',c)}catch(e){}}
+document.addEventListener('click',e=>{if(S.view!=='book')return;
+ const rm=e.target.closest('[data-rmode]');if(rm){S.readMode=rm.dataset.rmode;save();hlClear();render();scrollTo(0,0);return}
+ const sz=e.target.closest('[data-txsz]');if(sz){txAnchor();S.txSize=Math.max(0,Math.min(TXS.length-1,(+S.txSize||0)+Number(sz.dataset.txsz)));save();render();return}
+ const ch=e.target.closest('[data-txch]');if(ch){hlClear();S.txChap=+ch.dataset.txch;delete S.txPos[S.txChap];save();render();scrollTo(0,0);return}
+ const tg=e.target.closest('[data-txgo]');if(tg){e.preventDefault();const el=document.querySelector(`#tx [data-bi="${tg.dataset.txgo}"]`);document.querySelector('#tx details')?.removeAttribute('open');el?.scrollIntoView({block:'start',behavior:'smooth'})}});
+document.addEventListener('change',e=>{if(e.target.id!=='txSel')return;hlClear();S.txChap=+e.target.value;delete S.txPos[S.txChap];save();render();scrollTo(0,0)});
+let txMsg='';
+const txAdmin=()=>`<div class="card" style="margin-top:14px"><p style="font-weight:600;margin-bottom:6px">Typed text of the book</p><p class="small mute">Only editors see this. The Reader shows the book as typed text. Pick the typed-text file to add it, or to replace it after the book changes.</p>
+  <label class="btn ghost full" style="margin-top:8px">Add or replace the typed text<input type="file" id="txFile" accept="application/json,.json" hidden></label><p class="small" id="txMsg" style="margin:10px 0 0">${esc(txMsg)}</p></div>`;
+async function installTx(file){const say=t=>{txMsg=t;const m=$('#txMsg');if(m)m.textContent=t};if(!file||!dbApi){say('Not available here.');return}
+ try{const arr=JSON.parse(await file.text());if(!Array.isArray(arr)||!arr.length)throw 0;const ids=new Set(TXC.map(x=>x.id));let n=0;
+  for(const c of arr){if(!c||!ids.has(String(c.id))||!Array.isArray(c.b)||c.b.length<3||!c.b.every(x=>typeof x==='string'))throw 0}
+  for(const c of arr){say('Saving '+(n+1)+' of '+arr.length+'…');await dbApi.doc('book/tx'+c.id).set({title:String(c.title||'').slice(0,200),kicker:String(c.kicker||'').slice(0,60),b:c.b,v:1,made:new Date().toISOString()});n++}
+  txDocs={};txState={};txP={};podText={};say('Done. '+n+' chapters saved. Everyone with access now reads the typed text.');render()}
+ catch(e){say(e&&e.code==='not_allowed'?'Only editors can save this.':'That file didn\'t work. Pick the typed-text file again.')}}
+document.addEventListener('change',e=>{if(e.target.id==='txFile')installTx(e.target.files[0])});
+function vMarks(){if(!HL.length)return`<div class="card"><h3 style="margin-top:0">No highlights yet</h3><p class="mute" style="margin:0">In the Read tab, select any text and tap a colour. Your highlights are saved to your account, and only you can see them.</p></div>`;
+ const tIdx=id=>TXC.findIndex(x=>x.id===id),T=HL.filter(h=>h.k==='t'),P=HL.filter(h=>h.k!=='t');
+ const card=(h,lbl)=>`<div class="card hlcard" id="hl-${esc(h.id)}" style="box-shadow:inset 5px 0 0 ${hlHex(h.c)},var(--sh)"><p class="hlq">“${esc(h.text)}”</p><p class="small mute" style="margin:0 0 8px">${lbl}</p>
   <textarea class="in hlnote" data-hlnote="${esc(h.id)}" rows="2" placeholder="Add a note…" aria-label="Note for this highlight">${esc(h.note||'')}</textarea>
-  <div class="row" style="margin-top:10px"><button class="btn ghost" data-hlgo="${esc(h.id)}">Go to page</button><button class="btn ghost" data-hlask="${esc(h.id)}">Ask about this</button><button class="btn ghost" data-hldel="${esc(h.id)}">Delete</button></div></div>`}
+  <div class="row" style="margin-top:10px"><button class="btn ghost" data-hlgo="${esc(h.id)}">Go to it</button><button class="btn ghost" data-hlask="${esc(h.id)}">Ask about this</button><button class="btn ghost" data-hldel="${esc(h.id)}">Delete</button></div></div>`;
+ let o=`<p class="small mute" style="margin:0 0 4px">${HL.length} highlight${HL.length>1?'s':''} · only you can see these</p>`,last='';
+ for(const h of T.slice().sort((a,b)=>tIdx(a.ch)-tIdx(b.ch)||a.p-b.p||a.s-b.s)){const k=tIdx(h.ch),n=k<0?'The book':txName(TXC[k]);if(n!==last){o+=`<h3>${esc(n)}</h3>`;last=n}o+=card(h,'In the reader')}
+ if(P.length){if(T.length)o+=`<p class="small mute" style="margin:18px 0 0">From the page view</p>`;last='';
+  for(const h of P.slice().sort((a,b)=>a.page-b.page||((a.r||[])[1]||0)-((b.r||[])[1]||0))){const c=chapName(chapterAt(h.page));if(c!==last){o+=`<h3>${esc(c)}</h3>`;last=c}o+=card(h,'Page '+printedPg(h.page))}}
  return o}
 /* ---------- study aids: recap, takeaways, flashcards, quiz ----------
    Made by AI from the chapter text the first time anyone asks, then saved in
@@ -492,7 +558,7 @@ function vBook(){const tabs=`<div class="seg bktabs" style="grid-template-column
  let b='';const has=!!BOOK_DOC?.assetId;
  if(S.bookTab==='marks')b=vMarks();else if(S.bookTab==='study')b=vStudy(has);else if(S.bookTab==='listen')b=vPod(has);else if(S.bookTab==='chapters')b=CHAPTERS.map((c,ci)=>{const t=c[4]==='quiz'?{id:'quiz',name:'Readiness Scorecard'}:c[4]&&tool(c[4]);return`<div class="chap"><span class="pn">${c[0]}</span><div><div class="ti">${esc(c[2])}</div><div class="au">${esc(c[1])}</div><p class="su">${esc(c[3])}</p><div class="row">${has?`<button class="btn" data-jump="${c[0]}">Read</button><button class="btn ghost" data-stgo="${ci}">Study</button>`:''}${t?`<button class="btn ghost" data-go="${t.id==='quiz'?'quiz':'tool:'+t.id}">${esc(t.name)}</button>`:''}</div></div></div>`}).join('');
  else if(!bookReady)b='<p class="mute">Checking for the book…</p>';
- else if(has)b=`<p class="small mute" style="margin:0 0 4px" id="rdChap">${esc(chapName(chapterAt(S.bookPage)))}</p><div class="zoom"><button id="penBtn" class="${hlMode?'on':''}" aria-pressed="${hlMode}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M4 21h8"/></svg>Highlighter</button><button id="penCol" style="background:${hlHex(hlLast)}" aria-label="Highlighter colour"></button>${[[1,'Fit'],[1.5,'150%'],[2,'200%']].map(([z,l])=>`<button data-zoom="${z}" class="${S.zoom===z?'on':''}">${l}</button>`).join('')}</div>
+ else if(txMode(has)==='text')b=vTx(has);else if(has)b=`${modeSw(has,'pages')}<p class="small mute" style="margin:0 0 4px" id="rdChap">${esc(chapName(chapterAt(S.bookPage)))}</p><div class="zoom"><button id="penBtn" class="${hlMode?'on':''}" aria-pressed="${hlMode}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M15 4l5 5-9 9H6v-5z"/><path d="M4 21h8"/></svg>Highlighter</button><button id="penCol" style="background:${hlHex(hlLast)}" aria-label="Highlighter colour"></button>${[[1,'Fit'],[1.5,'150%'],[2,'200%']].map(([z,l])=>`<button data-zoom="${z}" class="${S.zoom===z?'on':''}">${l}</button>`).join('')}</div>
   <div class="reader" id="reader"><p class="mute small" id="rdMsg" style="padding:20px">Loading the book…</p></div>
   <div class="rbar"><button class="btn ghost" data-turn="-1" aria-label="Previous page">‹</button><span class="pg">Page <input class="in" id="pgIn" type="number" inputmode="numeric" min="1" value="${S.bookPage}"> <span id="pgTot"></span></span><button class="btn" data-turn="1" aria-label="Next page">›</button></div>
   <p class="small mute">Swipe or use the arrows to turn pages. Select text to highlight it, or tap Highlighter and drag across a line.</p>`;
@@ -501,6 +567,7 @@ function vBook(){const tabs=`<div class="seg bktabs" style="grid-template-column
   <label class="btn ${has?'ghost':''} full" style="margin-top:8px">${has?'Replace PDF':'Upload the book PDF'}<input type="file" id="bookFile" accept="application/pdf" hidden></label>
   ${has?`<label class="f" style="margin-top:14px"><span>PDF page where printed page 1 is</span><input class="in" type="number" id="bookOff" min="1" value="${offset()+1}"></label><p class="small mute" style="margin:0">Used so “Read” on each chapter opens the right page.</p>`:''}
   <p class="small" id="upMsg" style="margin:10px 0 0">${esc(upMsg)}</p></div>`;
+ if(canEditBook&&S.bookTab==='read')b+=txAdmin();
  return top('The Book','Top Producer = Top Marketer · Krista Mashore')+`<div class="wrap">${tabs}${b}</div>`}
 async function uploadBook(file){if(!assetsApi||!dbApi||!file)return;if(file.type!=='application/pdf'){upMsg='Pick a PDF file.';render();return}
  upMsg='Uploading '+(file.size/1048576).toFixed(1)+' MB…';render();
@@ -527,7 +594,7 @@ function updPlayBtn(){const b=$('#playBtn');if(!b)return;const on=podState==='sp
 function ensurePL(ci){if(PLc!==ci&&podLines[ci]){PL=podLines[ci].map((l,i)=>Object.assign({},l,{b:i}));PLc=ci;podCur=-1}}
 function markCur(){document.querySelectorAll('.tl').forEach(el=>el.classList.toggle('cur',+el.dataset.k===podCur&&PLc===S.podChap));document.querySelector('.tl.cur')?.scrollIntoView({block:'nearest',behavior:'smooth'})}
 function tlHTML(){return(PL||[]).map((l,k)=>`<div class="tl${l.you?' you':''}${l.qa?' qa':''}${k===podCur?' cur':''}" data-k="${k}"><span class="sp" style="color:${l.you?'var(--mute)':l.s==='Dev'?'var(--p2)':'var(--accst)'}">${l.you?'You':esc(l.s)}</span><span class="tx">${esc(l.t)}</span></div>`).join('')}
-async function chapterText(ci){if(podText[ci])return podText[ci];const doc=await getPdf();if(!doc)return'';const s=pdfFor(CHAPTERS[ci][0]),e=ci+1<CHAPTERS.length?pdfFor(CHAPTERS[ci+1][0])-1:doc.numPages;let out='';
+async function chapterText(ci){if(podText[ci])return podText[ci];const tb=await getTx(ci+1);if(tb)return podText[ci]=tb.map(x=>x[0]==='#'?'\n'+x.slice(1)+'\n':x).join('\n').slice(0,60000);const doc=await getPdf();if(!doc)return'';const s=pdfFor(CHAPTERS[ci][0]),e=ci+1<CHAPTERS.length?pdfFor(CHAPTERS[ci+1][0])-1:doc.numPages;let out='';
  for(let p=s;p<=Math.min(e,doc.numPages);p++){const tc=await(await doc.getPage(p)).getTextContent();out+=tc.items.map(x=>x.str).join(' ')+'\n';if(out.length>60000)break}return podText[ci]=out.slice(0,60000)}
 async function loadEpisode(ci){if(podLines[ci]||podLoad[ci])return;podLoad[ci]='loading';
  try{if(dbApi){const s=await dbApi.doc('podcast/c'+ci).get();const d=s.exists?s.data():null;if(d&&Array.isArray(d.lines)&&d.lines.length&&d.asset===String(BOOK_DOC?.assetId||''))podLines[ci]=d.lines.filter(l=>l&&typeof l.t==='string').map(l=>({s:l.s==='Dev'?'Dev':'Maya',t:l.t}))}}catch(e){}
@@ -603,7 +670,7 @@ function vMe(){const P=S.profile;return top('Your profile','Fills in every tool 
 
 function render(){const v=S.view;let h='';
  if(v==='home')h=vHome();else if(v==='tools')h=vTools();else if(v==='quiz')h=vQuiz();else if(v==='ask')h=vAsk();else if(v==='book')h=vBook();else if(v==='reminders')h=vRem();else if(v==='me')h=vMe();else if(v.startsWith('tool:'))h=vTool(v.slice(5));
- $('#app').innerHTML=h;renderNav();if(v==='book'&&S.bookTab==='read'&&BOOK_DOC?.assetId)drawPage();const c=$('#chat');if(c&&chats[S.view==='ask'?'ask':'coach'].length)c.lastElementChild.scrollIntoView({block:'end'})}
+ $('#app').innerHTML=h;renderNav();if(v==='book'&&S.bookTab==='read'&&BOOK_DOC?.assetId)drawPage();if(v==='book'&&S.bookTab==='read')txAfter();const c=$('#chat');if(c&&chats[S.view==='ask'?'ask':'coach'].length)c.lastElementChild.scrollIntoView({block:'end'})}
 
 /* ---------- AI ---------- */
 function md(t){const L=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split('\n');let o='',ul=false;
@@ -657,7 +724,7 @@ document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g
  const bt=e.target.closest('[data-btab]');if(bt){S.bookTab=bt.dataset.btab;save();render();return}
  const tu=e.target.closest('[data-turn]');if(tu){turn(+tu.dataset.turn);return}
  const zm=e.target.closest('[data-zoom]');if(zm){S.zoom=+zm.dataset.zoom;save();render();return}
- const jp=e.target.closest('[data-jump]');if(jp){S.bookPage=pdfFor(+jp.dataset.jump);S.bookTab='read';save();go('book');return}
+ const jp=e.target.closest('[data-jump]');if(jp){const cj=CHAPTERS.findIndex(c=>c[0]===+jp.dataset.jump);if(cj>=0){S.txChap=cj+1;delete S.txPos[S.txChap];S.readMode='text'}S.bookPage=pdfFor(+jp.dataset.jump);S.bookTab='read';save();go('book');return}
  const ts=e.target.closest('[data-theme-set]');if(ts){S.theme=ts.dataset.themeSet;applyTheme();save();render();return}
  if(e.target.id==='aiStop'){ctl?.abort();return}
  if(e.target.id==='aiCopy'){const t=$('#aiText').innerText;navigator.clipboard?.writeText(t).then(()=>{e.target.textContent='Copied'},()=>{e.target.textContent='Select and copy'});return}
