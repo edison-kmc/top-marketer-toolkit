@@ -428,11 +428,11 @@ function txMarks(){const art=$('#tx');if(!art)return;const i=txIdx(),b=txDocs[i]
  art.querySelectorAll('p[data-bi]').forEach(el=>{const k=+el.dataset.bi,l=by[k]||[],sig=l.map(h=>[h.id,h.c,h.s,h.e,h.at].join(':')).join('|')+(l.some(h=>h.id===hlEdit)?'E'+hlEdit:'');if((el.dataset.sig||'')===sig)return;el.dataset.sig=sig;el.innerHTML=txBlock(b[k],l)})}
 function vTx(has){const i=txIdx(),c=TXC[i];loadTx(i);const b=txDocs[i],z=Math.max(0,Math.min(TXS.length-1,+S.txSize||0));
  const tool=`<div class="txtool"><select class="in" id="txSel" aria-label="Chapter">${TXC.map((x,k)=>`<option value="${k}" ${k===i?'selected':''}>${esc(txName(x))}</option>`).join('')}</select><div class="txsz"><button data-txsz="-1" aria-label="Smaller text" style="font-size:13px" ${z<=0?'disabled':''}>A</button><button data-txsz="1" aria-label="Larger text" style="font-size:20px" ${z>=TXS.length-1?'disabled':''}>A</button></div></div>`;
- if(!b)return modeSw(has,'text')+tool+`<div class="tx" style="--txs:${TXS[z]}px"><p class="mute" style="margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:15px">Opening the chapter…</p></div>`;
+ if(!b)return modeSw(has,'text')+tool+`<div class="bkx" style="--txs:${TXS[z]}px"><p class="mute" style="margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:15px">Opening the chapter…</p></div>`;
  const by=txByBlock(c.id),heads=b.map((x,k)=>x[0]==='#'?[k,x.slice(1)]:null).filter(Boolean),words=b.reduce((n,x)=>n+x.split(/\s+/).length,0),mins=Math.max(1,Math.round(words/230));
  let body='';b.forEach((x,k)=>{if(x[0]==='#')body+=`<h2 data-bi="${k}">${esc(x.slice(1))}</h2>`;else body+=`<p data-bi="${k}"${i===0&&k>=b.length-2?' class="sig"':''}>${txBlock(x,by[k]||[])}</p>`});
  const art=`${c.kicker?`<p class="kick">${esc(c.kicker)}</p>`:''}<h1>${esc(c.title)}</h1><p class="meta">${mins} min read</p>${heads.length>1?`<details class="txtoc"><summary>In this chapter</summary>${heads.map(([k,t])=>`<a href="#" data-txgo="${k}">${esc(t)}</a>`).join('')}</details>`:''}${body}`;
- return modeSw(has,'text')+tool+`<article class="tx" id="tx" style="--txs:${TXS[z]}px">${art}</article>
+ return modeSw(has,'text')+tool+`<article class="bkx" id="tx" style="--txs:${TXS[z]}px">${art}</article>
  <div class="txnav">${i>0?`<button class="btn ghost" data-txch="${i-1}">‹ Previous</button>`:'<span></span>'}${i<TXC.length-1?`<button class="btn" data-txch="${i+1}">Next chapter ›</button>`:'<span></span>'}</div>
  ${i>0?`<button class="btn ghost full" data-stgo="${i-1}" style="margin-bottom:12px">Study this chapter</button>`:''}
  <p class="small mute">Select text to highlight it. Tap a highlight to change its colour, add a note or delete it.</p>`}
